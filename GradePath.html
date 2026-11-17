@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GradePath</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ivory:#FBF7F0;--pearl:#F3EEF6;--lav:#E6E0F5;--peri:#7B83E8;--violet:#5B4B9A;--rose:#E7A9B8;--sage:#7FAF96;--amber:#E3B25C;--ink:#2B2140;--mute:#6E6585;
+--raise:0 1px 0 #fff inset,0 18px 30px -12px rgba(91,75,154,.35),0 4px 8px rgba(91,75,154,.12);--inset:inset 0 3px 8px rgba(91,75,154,.18),inset 0 -2px 0 #fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
+*{box-sizing:border-box}
+body{margin:0;min-height:100%;font:400 16px/1.55 'Plus Jakarta Sans',system-ui,sans-serif;color:var(--ink);background:var(--ivory);overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(600px 400px at 85% 5%,#d9dcff,transparent 70%),radial-gradient(500px 420px at 5% 40%,#f7d9df,transparent 70%),radial-gradient(600px 500px at 70% 100%,#e3efe8,transparent 70%),var(--ivory)}
+h1,h2,h3,.num{font-family:Manrope,sans-serif;letter-spacing:-.025em;margin:0}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+:focus-visible{outline:3px solid var(--peri);outline-offset:3px}
+.btn{padding:13px 24px;border-radius:16px;font-weight:600;background:linear-gradient(180deg,#8d94f0,var(--violet));color:#fff;box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 6px 0 #43367a,0 14px 22px rgba(91,75,154,.35);transition:transform .12s,box-shadow .12s}
+.btn:active{transform:translateY(5px);box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 1px 0 #43367a,0 4px 8px rgba(91,75,154,.3)}
+.btn.soft{background:linear-gradient(180deg,#fff,var(--pearl));color:var(--violet);box-shadow:var(--raise)}
+.btn.soft:active{transform:translateY(2px)}
+.view{display:none}.view.on{display:block}
+.wrap{max-width:1180px;margin:0 auto;padding:0 22px}
+nav.top{display:flex;justify-content:space-between;align-items:center;padding:20px 0}
+.logo{font:800 22px Manrope;display:flex;gap:10px;align-items:center}
+.logo i{width:30px;height:30px;border-radius:10px;background:linear-gradient(135deg,var(--peri),var(--rose));box-shadow:var(--raise);display:block;transform:rotate(-8deg)}
+/* hero */
+.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:30px;align-items:center;padding:40px 0 80px}
+.hero h1{font-size:clamp(40px,6vw,74px);line-height:1.02;font-weight:800}
+.hero p{max-width:46ch;color:var(--mute);font-size:18px;margin:22px 0 32px}
+.cta{display:flex;gap:16px;flex-wrap:wrap}
+.scene{perspective:1200px;height:480px;position:relative}
+.stack{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(52deg) rotateZ(-30deg) scale(.9);transition:transform .25s}
+.layer{position:absolute;left:18%;top:14%;width:260px;height:260px;border-radius:30px;display:flex;align-items:flex-end;padding:18px;font:800 22px Manrope;color:var(--violet);box-shadow:0 30px 40px -10px rgba(91,75,154,.35),0 1px 0 #fff inset;border:1px solid rgba(255,255,255,.8)}
+.l1{transform:translateZ(0);background:linear-gradient(135deg,#d6e9df,#f3eef6)}
+.l2{transform:translateZ(50px);background:linear-gradient(135deg,#f6d3db,#fbeee9)}
+.l3{transform:translateZ(100px);background:linear-gradient(135deg,#cfd3ff,#ebe6fa)}
+.l4{transform:translateZ(150px);background:linear-gradient(135deg,#a9afff,#e6e0f5);backdrop-filter:blur(6px)}
+.float{position:absolute;padding:14px 18px;border-radius:20px;background:rgba(255,255,255,.72);backdrop-filter:blur(14px);box-shadow:var(--raise);border:1px solid #fff;animation:bob 6s ease-in-out infinite}
+.float b{font:800 30px Manrope;display:block;line-height:1.1}.float span{font-size:13px;color:var(--mute)}
+.f1{right:2%;top:8%}.f2{left:0;bottom:16%;animation-delay:-3s}
+@keyframes bob{50%{transform:translateY(-10px)}}
+.features{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;padding-bottom:70px}
+.card{background:linear-gradient(160deg,#fff,var(--pearl));border-radius:28px;padding:26px;box-shadow:var(--raise);border:1px solid #fff}
+.card h3{font-size:20px;margin-bottom:8px}.card p{margin:0;color:var(--mute);font-size:15px}
+.ico{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;margin-bottom:16px;box-shadow:var(--inset);background:var(--lav)}
+.ico svg{width:22px;height:22px;stroke:var(--violet);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+footer{text-align:center;color:var(--mute);font-size:14px;padding:30px 22px 50px}
+/* app */
+.app{display:grid;grid-template-columns:230px 1fr;gap:24px;max-width:1280px;margin:0 auto;padding:22px}
+aside{position:sticky;top:22px;align-self:start;background:rgba(255,255,255,.65);backdrop-filter:blur(16px);border-radius:28px;padding:20px 14px;box-shadow:var(--raise);border:1px solid #fff}
+aside .logo{padding:0 10px 18px}
+.tab{display:flex;gap:12px;align-items:center;width:100%;padding:12px 14px;border-radius:16px;background:none;font-weight:600;color:var(--mute);text-align:left;transition:background .2s}
+.tab svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.tab[aria-selected=true]{background:#fff;color:var(--violet);box-shadow:var(--raise)}
+.demo{margin-top:18px;font-size:12px;color:var(--mute);background:var(--pearl);border-radius:14px;padding:10px 12px;box-shadow:var(--inset)}
+main{min-width:0}
+.greet{border-radius:32px;padding:32px;position:relative;overflow:hidden;background:linear-gradient(120deg,#cdd1ff,#ece3f7 55%,#f9dfe3);box-shadow:var(--raise);border:1px solid #fff;display:flex;justify-content:space-between;gap:20px;align-items:center;flex-wrap:wrap}
+.greet h2{font-size:clamp(26px,4vw,38px)}.greet p{margin:6px 0 0;color:#5a4f78;max-width:42ch}
+.pill{display:inline-block;padding:6px 14px;border-radius:99px;background:rgba(255,255,255,.7);font-size:13px;font-weight:600;margin-bottom:12px;color:var(--violet)}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin:22px 0}
+.metric{perspective:700px}
+.metric .card{padding:20px;transition:transform .15s;transform-style:preserve-3d}
+.metric small{color:var(--mute);font-weight:600;font-size:13px}
+.metric .num{font-size:44px;font-weight:800;line-height:1.1;margin-top:6px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;margin-top:6px}
+.t-act{background:#dcefe5;color:#3d7a5b}.t-proj{background:#fbebc8;color:#8a6118;border:1px dashed #e3b25c}.t-goal{background:var(--lav);color:var(--violet)}
+.grid2{display:grid;grid-template-columns:1.5fr 1fr;gap:18px;margin-bottom:18px}
+.card h3.t{font-size:18px;margin-bottom:14px}
+.journey{display:flex;gap:14px;align-items:flex-end;height:230px;overflow-x:auto;padding:8px 6px 4px}
+.pil{flex:1;min-width:64px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:100%;font-size:12px;color:var(--mute);text-align:center}
+.pil .bar{width:44px;border-radius:10px 10px 6px 6px;background:linear-gradient(90deg,#8d94f0,#b9bdff 60%,#7B83E8);box-shadow:8px 6px 0 -1px #c8c1e6,0 14px 16px -6px rgba(91,75,154,.4);position:relative;transform-origin:bottom;animation:grow .9s cubic-bezier(.2,.8,.2,1) both}
+.pil .bar::before{content:"";position:absolute;left:0;right:0;top:-8px;height:12px;border-radius:10px;background:#dfe1ff}
+.pil.proj .bar{background:repeating-linear-gradient(135deg,#fbe8c0 0 8px,#fff4dc 8px 16px);box-shadow:8px 6px 0 -1px #efd9a4}
+.pil.proj .bar::before{background:#fff4dc}
+.pil b{font:800 15px Manrope;color:var(--ink)}
+@keyframes grow{from{transform:scaleY(0)}}
+.ring{display:grid;place-items:center;position:relative}
+.ring .mid{position:absolute;text-align:center}.ring .mid b{font:800 36px Manrope;display:block;line-height:1}
+.actions{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:18px}
+.act{padding:16px 12px;border-radius:22px;background:linear-gradient(180deg,#fff,var(--pearl));box-shadow:var(--raise);font-weight:600;font-size:14px;text-align:center;border:1px solid #fff;transition:transform .15s}
+.act:hover{transform:translateY(-4px)}.act:active{transform:translateY(1px)}
+.act .ico{margin:0 auto 10px}
+.act small{display:block;font-weight:500;color:var(--mute);font-size:12px}
+ul.log{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+ul.log li{display:flex;gap:12px;padding:12px 14px;border-radius:16px;background:var(--pearl);box-shadow:var(--inset);font-size:14px;justify-content:space-between}
+ul.log span{color:var(--mute);white-space:nowrap}
+/* sliders */
+input[type=range]{width:100%;height:14px;border-radius:99px;background:var(--lav);box-shadow:var(--inset);appearance:none;-webkit-appearance:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;border-radius:50%;background:linear-gradient(180deg,#fff,#d9dcff);box-shadow:var(--raise);border:2px solid var(--peri)}
+input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:#fff;border:2px solid var(--peri)}
+.big{font:800 clamp(52px,9vw,88px) Manrope;line-height:1;letter-spacing:-.04em;color:var(--violet)}
+.sc{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.sc .card{border-top:6px solid var(--c)}
+.note{font-size:13px;color:var(--mute);margin-top:14px}
+.mnav{display:none}
+@media(max-width:900px){
+.hero{grid-template-columns:1fr;padding-bottom:40px}.scene{height:360px}.features{grid-template-columns:1fr}
+.app{grid-template-columns:1fr;padding:14px 14px 96px}
+aside{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));top:auto;z-index:20;padding:8px;border-radius:24px;display:flex}
+aside .logo,aside .demo{display:none}
+.tab{flex-direction:column;gap:2px;font-size:11px;padding:8px 4px;justify-content:center;align-items:center;text-align:center}
+.metrics{grid-template-columns:1fr 1fr}.grid2,.sc{grid-template-columns:1fr}.actions{grid-template-columns:repeat(2,1fr)}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<!-- LANDING -->
+<div class="view on" id="v-land"><div class="wrap">
+<nav class="top"><div class="logo"><i></i>GradePath</div><button class="btn soft" data-go="app">Open demo</button></nav>
+<section class="hero">
+<div><h1>Your academic journey, visualised.</h1>
+<p>Track SGPA and CGPA, test “what if” exam outcomes, and see exactly what each upcoming semester needs to reach your target. Built first for KTU engineering students.</p>
+<div class="cta"><button class="btn" data-go="app">Explore the dashboard</button><button class="btn soft" onclick="document.getElementById('feat').scrollIntoView({behavior:'smooth'})">See what it does</button></div></div>
+<div class="scene" id="scene"><div class="stack" id="stack">
+<div class="layer l1">Semester 1–2</div><div class="layer l2">Semester 3–4</div><div class="layer l3">Semester 5–6</div><div class="layer l4">Semester 7–8</div></div>
+<div class="float f1"><b>8.31</b><span>Current CGPA (demo)</span></div>
+<div class="float f2"><b>8.50</b><span>Target CGPA</span></div></div>
+</section>
+<section class="features" id="feat">
+<div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div><h3>Know where you stand</h3><p>Actual results and projections are always shown apart, so you never mistake an estimate for a verified grade.</p></div>
+<div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6"/></svg></div><h3>Compare scenarios</h3><p>Try different outcomes for the current semester and see the effect on SGPA and CGPA side by side.</p></div>
+<div class="card"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg></div><h3>Plan your target</h3><p>Set a CGPA goal and get the SGPA needed across your remaining credits.</p></div>
+</section></div>
+<footer>GradePath · Scenario-based estimates, not guaranteed results. Demonstration data only.</footer></div>
+
+<!-- APP -->
+<div class="view" id="v-app"><div class="app">
+<aside role="tablist" aria-label="Sections"><div class="logo"><i></i>GradePath</div>
+<button class="tab" role="tab" data-t="dash" aria-selected="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Dashboard</button>
+<button class="tab" role="tab" data-t="plan" aria-selected="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>Planner</button>
+<button class="tab" role="tab" data-t="scen" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6"/></svg>Scenarios</button>
+<button class="tab" data-go="land"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>Home</button>
+<div class="demo">Demonstration data. CGPA here is a credit-weighted mean of SGPA; official KTU rules are to be configured.</div></aside>
+<main id="main"></main></div></div>
+
+<script>
+const S=[[1,7.8,22],[2,8.1,23],[3,8.4,22],[4,8.2,24],[5,8.9,23]];
+const PROJ=8.6,PC=22,REM=66,TARGET0=8.5;
+const done=S.reduce((a,s)=>a+s[2],0),pts=S.reduce((a,s)=>a+s[1]*s[2],0),CGPA=pts/done;
+const f=(x,d=2)=>x.toFixed(d);
+let tab='dash',target=TARGET0,sc=[7.5,8.6,9.3];
+const $=s=>document.querySelector(s);
+function go(v){document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));scrollTo(0,0);if(v==='app')draw()}
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)go(g.dataset.go);const t=e.target.closest('[data-t]');if(t){tab=t.dataset.t;draw()}});
+function ring(p,c1,c2){const r=70,L=2*Math.PI*r;return `<svg width="180" height="180" viewBox="0 0 180 180"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><circle cx="90" cy="90" r="${r}" fill="none" stroke="#e6e0f5" stroke-width="20"/><circle cx="90" cy="90" r="${r}" fill="none" stroke="url(#rg)" stroke-width="20" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${L*(1-Math.min(p,1))}" transform="rotate(-90 90 90)" style="filter:drop-shadow(0 6px 6px rgba(91,75,154,.35));transition:stroke-dashoffset .6s"/></svg>`}
+function chart(){const all=S.map(s=>s[0]),pts2=[];let a=0,b=0;S.forEach(s=>{a+=s[1]*s[2];b+=s[2];pts2.push(a/b)});const pc=(a+PROJ*PC)/(b+PC);pts2.push(pc);
+const W=560,H=210,x=i=>40+i*(W-70)/(pts2.length-1),y=v=>H-30-(v-7.4)/(9-7.4)*(H-60);
+const line=pts2.map((v,i)=>`${i?'L':'M'}${x(i)},${y(v)}`).join('');
+return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="CGPA progression across semesters"><defs><linearGradient id="ar" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#7B83E8" stop-opacity=".4"/><stop offset="1" stop-color="#7B83E8" stop-opacity="0"/></linearGradient></defs>
+${[7.5,8,8.5].map(v=>`<line x1="40" x2="${W-30}" y1="${y(v)}" y2="${y(v)}" stroke="#e6e0f5"/><text x="4" y="${y(v)+4}" font-size="11" fill="#6E6585">${v}</text>`).join('')}
+<path d="${line}L${x(5)},${H-30}L${x(0)},${H-30}Z" fill="url(#ar)"/>
+<path d="${line}" fill="none" stroke="#E7A9B8" stroke-width="9" opacity=".5" transform="translate(0,7)" stroke-linecap="round"/>
+<path d="${line}" fill="none" stroke="#5B4B9A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+${pts2.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="7" fill="${i==5?'#fff4dc':'#fff'}" stroke="${i==5?'#E3B25C':'#5B4B9A'}" stroke-width="3" ${i==5?'stroke-dasharray="3 3"':''}/><text x="${x(i)}" y="${H-8}" font-size="11" text-anchor="middle" fill="#6E6585">S${i+1}</text>`).join('')}</svg>`}
+function dash(){const need=(TARGET0*(done+REM+PC)-pts-PROJ*PC)/REM;
+return `<section class="greet"><div><span class="pill">Semester 6 in progress</span><h2>Good evening, Anjali</h2><p>You’ve completed ${done} credits across 5 semesters. Your verified CGPA is ${f(CGPA)}.</p></div><div class="ring" aria-label="Progress toward target">${ring(CGPA/TARGET0,'#7B83E8','#E7A9B8')}<div class="mid"><b>${Math.round(CGPA/TARGET0*100)}%</b><small>of target</small></div></div></section>
+<div class="metrics">
+<div class="metric"><div class="card"><small>Current CGPA</small><div class="num">${f(CGPA)}</div><span class="tag t-act">Verified</span></div></div>
+<div class="metric"><div class="card"><small>Latest SGPA (Sem 5)</small><div class="num">${f(S[4][1])}</div><span class="tag t-act">Verified</span></div></div>
+<div class="metric"><div class="card"><small>Sem 6 SGPA</small><div class="num" style="color:#8a6118">${f(PROJ)}</div><span class="tag t-proj">Projected</span></div></div>
+<div class="metric"><div class="card"><small>Target CGPA</small><div class="num" style="color:var(--violet)">${f(TARGET0,1)}</div><span class="tag t-goal">Your goal</span></div></div></div>
+<div class="grid2"><div class="card"><h3 class="t">Academic journey</h3><div class="journey">${S.map(s=>`<div class="pil"><b>${f(s[1])}</b><div class="bar" style="height:${(s[1]-6)*60}px"></div>S${s[0]}<br>${s[2]} cr</div>`).join('')}<div class="pil proj"><b>${f(PROJ)}</b><div class="bar" style="height:${(PROJ-6)*60}px"></div>S6 est.<br>${PC} cr</div></div></div>
+<div class="card"><h3 class="t">CGPA progress</h3>${chart()}<p class="note">Dashed point is a projection.</p></div></div>
+<div class="actions">${[['Add previous results','Sem 1–5'],['Enter current marks','Sem 6'],['Calculate SGPA',''],['Plan target CGPA',''],['Compare scenarios','']].map((a,i)=>`<button class="act" ${i==3?'data-t="plan"':i==4?'data-t="scen"':''}><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>${a[0]}<small>${a[1]||'&nbsp;'}</small></button>`).join('')}</div>
+<div class="card"><h3 class="t">Recent activity</h3><ul class="log"><li>Sem 5 results verified<span>2 days ago</span></li><li>Sem 6 internal marks updated<span>5 days ago</span></li><li>Target CGPA set to 8.5<span>1 week ago</span></li></ul></div>`}
+function plan(){const need=(target*(done+REM+PC)-pts)/(REM+PC);const ok=need<=10;
+return `<div class="card"><h3 class="t">Target CGPA planner</h3><p style="margin:0 0 18px;color:var(--mute)">Move the slider to set a target. The result uses ${done} completed and ${REM+PC} remaining credits.</p>
+<label for="tg" style="font-weight:600">Target CGPA: ${f(target,1)}</label><input id="tg" type="range" min="7" max="10" step="0.1" value="${target}" aria-label="Target CGPA">
+<div style="display:flex;gap:30px;align-items:center;flex-wrap:wrap;margin-top:28px"><div class="ring">${ring(Math.min(need/10,1),ok?'#7FAF96':'#E7A9B8',ok?'#7B83E8':'#E3B25C')}<div class="mid"><b>${f(need)}</b><small>avg SGPA</small></div></div>
+<div style="flex:1;min-width:220px"><div class="big">${f(need)}</div><p style="color:var(--mute);margin:8px 0 0">${!ok?'This target is not reachable with the remaining credits.':need<=CGPA?'Your current pace already meets this target.':'Average SGPA needed over your remaining semesters.'}</p></div></div>
+<p class="note">Estimate only: credit-weighted average (demo). Final rules will follow your KTU regulation.</p></div>`}
+function scen(){const names=['Cautious','Expected','Stretch'],cols=['#E7A9B8','#7B83E8','#7FAF96'];
+return `<div class="sc">${sc.map((v,i)=>{const c=(pts+v*PC)/(done+PC);return `<div class="card" style="--c:${cols[i]}"><h3>${names[i]}</h3><p style="margin:2px 0 14px;color:var(--mute);font-size:14px">Sem 6 SGPA outcome</p><input type="range" min="5" max="10" step="0.1" value="${v}" data-i="${i}" aria-label="${names[i]} SGPA"><div class="num" style="font-size:46px;font-weight:800;margin-top:14px">${f(v,1)}</div><small style="color:var(--mute)">Resulting CGPA</small><div class="big" style="font-size:44px">${f(c)}</div><span class="tag t-proj">Projected</span></div>`}).join('')}</div><p class="note">Scenarios are estimates, not guaranteed outcomes.</p>`}
+function draw(){const m=$('#main');m.innerHTML={dash,plan,scen}[tab]();
+document.querySelectorAll('.tab[data-t]').forEach(t=>t.setAttribute('aria-selected',t.dataset.t===tab));
+const tg=$('#tg');if(tg)tg.oninput=e=>{target=+e.target.value;const p=e.target.selectionStart;draw();$('#tg').focus()};
+document.querySelectorAll('[data-i]').forEach(r=>r.oninput=e=>{sc[+r.dataset.i]=+r.value;const i=r.dataset.i;draw();document.querySelector(`[data-i="${i}"]`).focus()});
+if(!matchMedia('(prefers-reduced-motion:reduce)').matches)document.querySelectorAll('.metric .card').forEach(c=>{c.onmousemove=e=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;c.style.transform=`rotateY(${x*12}deg) rotateX(${-y*12}deg) translateZ(6px)`};c.onmouseleave=()=>c.style.transform=''})}
+const sc0=$('#scene');if(!matchMedia('(prefers-reduced-motion:reduce)').matches)sc0.onmousemove=e=>{const r=sc0.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5;$('#stack').style.transform=`rotateX(52deg) rotateZ(${-30+x*14}deg) scale(.9)`};
+if(location.hash==='#app')go('app');
+</script></body></html>

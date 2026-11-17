@@ -1,0 +1,150 @@
+@import "tailwindcss";
+
+/* ── GradePath design tokens ── */
+:root {
+  --ivory: #FBF7F0;
+  --pearl: #F3EEF6;
+  --lav: #E6E0F5;
+  --peri: #7B83E8;
+  --violet: #5B4B9A;
+  --rose: #E7A9B8;
+  --sage: #7FAF96;
+  --amber: #E3B25C;
+  --ink: #2B2140;
+  --mute: #6E6585;
+
+  --raise: 0 1px 0 #fff inset, 0 18px 30px -12px rgba(91,75,154,.35), 0 4px 8px rgba(91,75,154,.12);
+  --inset: inset 0 3px 8px rgba(91,75,154,.18), inset 0 -2px 0 #fff;
+
+  --background: var(--ivory);
+  --foreground: var(--ink);
+
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-padding-top: env(safe-area-inset-top, 0px);
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100%;
+  font: 400 16px/1.55 'Plus Jakarta Sans', system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--ivory);
+  overflow-x: hidden;
+}
+
+/* Ambient background gradients */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(600px 400px at 85% 5%, #d9dcff, transparent 70%),
+    radial-gradient(500px 420px at 5% 40%, #f7d9df, transparent 70%),
+    radial-gradient(600px 500px at 70% 100%, #e3efe8, transparent 70%),
+    var(--ivory);
+}
+
+h1, h2, h3, .num {
+  font-family: Manrope, sans-serif;
+  letter-spacing: -0.025em;
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 0;
+}
+
+:focus-visible {
+  outline: 3px solid var(--peri);
+  outline-offset: 3px;
+}
+
+/* ── Shared button styles ── */
+.btn {
+  padding: 13px 24px;
+  border-radius: 16px;
+  font-weight: 600;
+  background: linear-gradient(180deg, #8d94f0, var(--violet));
+  color: #fff;
+  box-shadow: 0 1px 0 rgba(255,255,255,.5) inset, 0 6px 0 #43367a, 0 14px 22px rgba(91,75,154,.35);
+  transition: transform .12s, box-shadow .12s;
+}
+.btn:active {
+  transform: translateY(5px);
+  box-shadow: 0 1px 0 rgba(255,255,255,.5) inset, 0 1px 0 #43367a, 0 4px 8px rgba(91,75,154,.3);
+}
+.btn-soft {
+  background: linear-gradient(180deg, #fff, var(--pearl));
+  color: var(--violet);
+  box-shadow: var(--raise);
+  padding: 13px 24px;
+  border-radius: 16px;
+  font-weight: 600;
+  transition: transform .12s;
+}
+.btn-soft:active { transform: translateY(2px); }
+
+/* ── 3-D bar animation ── */
+@keyframes grow {
+  from { transform: scaleY(0); }
+}
+
+/* ── Float bob animation ── */
+@keyframes bob {
+  50% { transform: translateY(-10px); }
+}
+
+/* ── Slider ── */
+input[type=range] {
+  width: 100%;
+  height: 14px;
+  border-radius: 99px;
+  background: var(--lav);
+  box-shadow: var(--inset);
+  appearance: none;
+  -webkit-appearance: none;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #fff, #d9dcff);
+  box-shadow: var(--raise);
+  border: 2px solid var(--peri);
+}
+input[type=range]::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--peri);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
