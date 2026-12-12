@@ -1,0 +1,8 @@
+# Supabase project configuration
+# Reference: https://supabase.com/docs/guides/cli/config
+
+[project]
+# Your Supabase project ref (the subdomain of your project URL).
+# Replace with the actual value from: https://app.supabase.com/project/_/settings/general
+# Example: if your URL is https://xrqtjltcnicendzyyquk.supabase.co the ref is xrqtjltcnicendzyyquk
+project_ref = "xrqtjltcnicendzyyquk"
