@@ -3,8 +3,10 @@
 import { useState } from "react";
 import Card from "@/components/ui/Card";
 import SectionHeader from "@/components/ui/SectionHeader";
+import { useAppMode } from "@/lib/context/AppModeContext";
 
 export default function Settings() {
+  const { mode, setMode, user, signOut } = useAppMode();
   const [name, setName] = useState("Anjali");
   const [regulation, setRegulation] = useState("2019");
   const [totalCredits, setTotalCredits] = useState("180");
@@ -92,21 +94,104 @@ export default function Settings() {
       {/* Data management */}
       <Card>
         <SectionHeader title="Data Management" />
-        <div style={{ display:"grid", gap:10 }}>
-          <div style={{ padding:"12px 14px", borderRadius:16, background:"var(--pearl)", boxShadow:"var(--inset)", display:"flex", justifyContent:"space-between", alignItems:"center" }}>
-            <div>
-              <div style={{ fontWeight:700, fontSize:13, color:"var(--ink)" }}>Data source</div>
-              <div style={{ fontSize:12, color:"var(--mute)" }}>Currently using demonstration data. Connect Supabase to use real data.</div>
+        <div style={{ display:"grid", gap:14 }}>
+
+          {/* ── Mode toggle ── */}
+          <div style={{ padding:"16px 18px", borderRadius:16, background:"var(--pearl)", boxShadow:"var(--inset)" }}>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:16, flexWrap:"wrap" }}>
+              <div style={{ flex:1 }}>
+                <div style={{ fontWeight:700, fontSize:14, color:"var(--ink)", marginBottom:4 }}>
+                  Demo Mode
+                </div>
+                <div style={{ fontSize:12, color:"var(--mute)", lineHeight:1.5 }}>
+                  {mode === "demo"
+                    ? "Currently showing sample data. No real records are read or written."
+                    : "Currently using your real student data from Supabase."}
+                </div>
+              </div>
+              {/* Toggle switch */}
+              <button
+                onClick={() => {
+                  if (mode === "demo") {
+                    setMode("real");
+                  } else {
+                    setMode("demo");
+                  }
+                }}
+                style={{
+                  width: 52, height: 28, borderRadius: 99,
+                  background: mode === "demo" ? "var(--peri)" : "var(--lav)",
+                  border: 0, cursor: "pointer",
+                  position: "relative", flexShrink: 0,
+                  transition: "background .2s",
+                  boxShadow: "var(--inset)",
+                }}
+                aria-label="Toggle demo mode"
+                role="switch"
+                aria-checked={mode === "demo"}
+              >
+                <span style={{
+                  position: "absolute",
+                  top: 3, left: mode === "demo" ? 26 : 3,
+                  width: 22, height: 22, borderRadius: 99,
+                  background: "#fff",
+                  boxShadow: "0 1px 4px rgba(0,0,0,.18)",
+                  transition: "left .2s",
+                  display: "block",
+                }} />
+              </button>
             </div>
-            <span style={{ padding:"4px 12px", borderRadius:99, background:"#fbebc8", color:"#8a6118", fontSize:11, fontWeight:700, whiteSpace:"nowrap" }}>Demo mode</span>
+
+            {/* Status pills */}
+            <div style={{ display:"flex", gap:8, marginTop:12, flexWrap:"wrap" }}>
+              <span style={{
+                padding:"3px 10px", borderRadius:99, fontSize:11, fontWeight:700,
+                background: mode === "demo" ? "#fbebc8" : "#dcefe5",
+                color: mode === "demo" ? "#8a6118" : "#3d7a5b",
+                border: mode === "demo" ? "1px dashed #e3b25c" : "1px solid #7faf9644",
+              }}>
+                {mode === "demo" ? "Demo mode ON" : "Real mode ON"}
+              </span>
+              <span style={{ padding:"3px 10px", borderRadius:99, fontSize:11, fontWeight:700, background:"var(--lav)", color:"var(--violet)" }}>
+                {mode === "demo"
+                  ? "demoData.ts"
+                  : user ? `Signed in as ${user.email ?? "student"}` : "Not signed in"}
+              </span>
+            </div>
           </div>
+
+          {/* ── Supabase status ── */}
           <div style={{ padding:"12px 14px", borderRadius:16, background:"var(--pearl)", boxShadow:"var(--inset)", display:"flex", justifyContent:"space-between", alignItems:"center" }}>
             <div>
               <div style={{ fontWeight:700, fontSize:13, color:"var(--ink)" }}>Supabase backend</div>
-              <div style={{ fontSize:12, color:"var(--mute)" }}>Not connected — ready for integration.</div>
+              <div style={{ fontSize:12, color:"var(--mute)" }}>
+                {user ? "Connected and authenticated." : "Connected — sign in to use real data."}
+              </div>
             </div>
-            <span style={{ padding:"4px 12px", borderRadius:99, background:"var(--lav)", color:"var(--violet)", fontSize:11, fontWeight:700, whiteSpace:"nowrap" }}>Not connected</span>
+            <span style={{ padding:"4px 12px", borderRadius:99, fontSize:11, fontWeight:700, whiteSpace:"nowrap",
+              background: user ? "#dcefe5" : "var(--lav)",
+              color: user ? "#3d7a5b" : "var(--violet)",
+            }}>
+              {user ? "Authenticated" : "Not signed in"}
+            </span>
           </div>
+
+          {/* ── Sign out (real mode only) ── */}
+          {mode === "real" && user && (
+            <div style={{ display:"flex", justifyContent:"flex-end" }}>
+              <button
+                onClick={signOut}
+                style={{
+                  padding:"9px 20px", borderRadius:12,
+                  background:"rgba(192,57,43,.08)", color:"#c0392b",
+                  border:"1px solid rgba(192,57,43,.25)", cursor:"pointer",
+                  fontSize:13, fontWeight:600,
+                }}
+              >
+                Sign out
+              </button>
+            </div>
+          )}
         </div>
       </Card>
 

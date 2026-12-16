@@ -5,6 +5,7 @@ import Card from "@/components/ui/Card";
 import SectionHeader from "@/components/ui/SectionHeader";
 import DemoBadge from "@/components/ui/DemoBadge";
 import ProgressBar from "@/components/ui/ProgressBar";
+import MarksheetUploads from "./MarksheetUploads";
 import { SEMESTERS, SUBJECT_RECORDS, GRADE_COLORS, fmt } from "@/lib/demoData";
 
 export default function PreviousResults() {
@@ -108,6 +109,9 @@ export default function PreviousResults() {
       <p style={{ fontSize:12, color:"var(--mute)" }}>
         These are demonstration results. Enter your actual marks to see real calculations.
       </p>
+
+      {/* ── Marksheet upload section (live — uses real Supabase) ── */}
+      <MarksheetUploads />
     </div>
   );
 }

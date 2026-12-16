@@ -8,8 +8,8 @@ export interface SubjectRecord {
   code: string;
   name: string;
   credits: number;
-  grade: string;        // e.g. "S", "A+", "A", "B+", "B", "C"
-  gradePoint: number;   // 10, 9, 8, 7, 6, 5
+  grade: string;
+  gradePoint: number;
   sem: number;
   type: "theory" | "lab" | "project";
 }
@@ -19,11 +19,11 @@ export interface CurrentSubject {
   name: string;
   credits: number;
   type: "theory" | "lab" | "project";
-  internalMark: number | null;    // out of 50
-  assignmentMark: number | null;  // out of 10
-  series1: number | null;         // out of 30
-  series2: number | null;         // out of 30
-  expectedExternal: number | null; // out of 70
+  internalMark: number | null;
+  assignmentMark: number | null;
+  series1: number | null;
+  series2: number | null;
+  expectedExternal: number | null;
 }
 
 export type AppTab =
@@ -39,9 +39,17 @@ export type AppTab =
 
 export type AppView = "land" | "app";
 
+export type AppMode = "demo" | "real";
+
 export interface Scenario {
   id: string;
   name: string;
   sgpa: number;
   color: string;
+}
+
+export interface AppUser {
+  id: string;
+  email: string | null;
+  display_name: string | null;
 }
