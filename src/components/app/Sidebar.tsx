@@ -180,7 +180,7 @@ export default function Sidebar({ activeTab, onTabChange, onGoHome }: SidebarPro
             <path d="M15 18l-6-6 6-6" />
           </svg>
         </span>
-        <span className="sidebar-label">Home</span>
+        <span className="sidebar-label">Switch Module</span>
       </button>
 
       {/* Mobile bottom bar */}

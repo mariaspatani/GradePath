@@ -1,18 +1,20 @@
 import type { Metadata } from "next";
-import { Manrope, Plus_Jakarta_Sans } from "next/font/google";
+import { Sora, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
-const manrope = Manrope({
-  variable: "--font-manrope",
+// Display face for headings / numerals — geometric and distinctive.
+const sora = Sora({
+  variable: "--font-display",
   subsets: ["latin"],
-  weight: ["500", "700", "800"],
+  weight: ["500", "600", "700", "800"],
   display: "swap",
 });
 
+// Body face — highly legible at small sizes.
 const plusJakarta = Plus_Jakarta_Sans({
   variable: "--font-plus-jakarta",
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["400", "500", "600", "700"],
   display: "swap",
 });
 
@@ -28,12 +30,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${manrope.variable} ${plusJakarta.variable}`}>
-      <body
-        style={{
-          fontFamily: "var(--font-plus-jakarta), system-ui, sans-serif",
-        }}
-      >
+    <html lang="en" className={`${sora.variable} ${plusJakarta.variable}`}>
+      <body style={{ fontFamily: "var(--font-plus-jakarta), system-ui, sans-serif" }}>
         {children}
       </body>
     </html>

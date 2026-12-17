@@ -37,9 +37,18 @@ export type AppTab =
   | "analytics"
   | "settings";
 
-export type AppView = "land" | "app";
+/** Top-level GradePath modules. Each has its own layout, navigation and data. */
+export type AppModule = "academic" | "career";
 
 export type AppMode = "demo" | "real";
+
+/** Navigation tabs inside the Career module (Academic uses AppTab). */
+export type CareerTab =
+  | "dash"
+  | "resume"
+  | "skills"
+  | "improve"
+  | "history";
 
 export interface Scenario {
   id: string;

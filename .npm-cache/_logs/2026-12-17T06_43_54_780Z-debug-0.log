@@ -1,0 +1,419 @@
+0 verbose cli C:\Program Files\nodejs\node.exe C:\Program Files\nodejs\node_modules\npm\bin\npm-cli.js
+1 info using npm@11.13.0
+2 info using node@v24.16.0
+3 silly config load:file:C:\Program Files\nodejs\node_modules\npm\npmrc
+4 silly config load:file:C:\Users\lenovo\GradePath\.npmrc
+5 silly config load:file:C:\Users\lenovo\.npmrc
+6 silly config load:file:C:\Users\lenovo\AppData\Roaming\npm\etc\npmrc
+7 verbose title npm install pdfjs-dist@4.8.69
+8 verbose argv "install" "pdfjs-dist@4.8.69" "--cache" ".npm-cache" "--no-audit" "--no-fund" "--loglevel" "error"
+9 verbose logfile logs-max:10 dir:C:\Users\lenovo\GradePath\.npm-cache\_logs\2026-12-17T06_43_54_780Z-
+10 verbose logfile C:\Users\lenovo\GradePath\.npm-cache\_logs\2026-12-17T06_43_54_780Z-debug-0.log
+11 silly logfile done cleaning log files
+12 silly packumentCache heap:4496293888 maxSize:1124073472 maxEntrySize:562036736
+13 silly idealTree buildDeps
+14 silly fetch manifest pdfjs-dist@4.8.69
+15 silly packumentCache full:https://registry.npmjs.org/pdfjs-dist cache-miss
+16 http fetch GET 200 https://registry.npmjs.org/npm 738ms
+17 http fetch GET 200 https://registry.npmjs.org/pdfjs-dist 688ms (cache miss)
+18 silly packumentCache full:https://registry.npmjs.org/pdfjs-dist set size:undefined disposed:false
+19 silly placeDep ROOT pdfjs-dist@4.8.69 OK for: gradepath@0.1.0 want: 4.8.69
+20 silly fetch manifest canvas@^3.0.0-rc2
+21 silly packumentCache full:https://registry.npmjs.org/canvas cache-miss
+22 silly fetch manifest path2d@^0.2.1
+23 silly packumentCache full:https://registry.npmjs.org/path2d cache-miss
+24 http fetch GET 200 https://registry.npmjs.org/path2d 240ms (cache miss)
+25 silly packumentCache full:https://registry.npmjs.org/path2d set size:undefined disposed:false
+26 http fetch GET 200 https://registry.npmjs.org/canvas 251ms (cache miss)
+27 silly packumentCache full:https://registry.npmjs.org/canvas set size:undefined disposed:false
+28 silly placeDep ROOT canvas@3.2.5 OK for: pdfjs-dist@4.8.69 want: ^3.0.0-rc2
+29 silly placeDep ROOT path2d@0.2.2 OK for: pdfjs-dist@4.8.69 want: ^0.2.1
+30 silly fetch manifest node-addon-api@^7.0.0
+31 silly packumentCache full:https://registry.npmjs.org/node-addon-api cache-miss
+32 silly fetch manifest prebuild-install@^7.1.3
+33 silly packumentCache full:https://registry.npmjs.org/prebuild-install cache-miss
+34 http fetch GET 200 https://registry.npmjs.org/node-addon-api 738ms (cache miss)
+35 silly packumentCache full:https://registry.npmjs.org/node-addon-api set size:undefined disposed:false
+36 http fetch GET 200 https://registry.npmjs.org/prebuild-install 750ms (cache miss)
+37 silly packumentCache full:https://registry.npmjs.org/prebuild-install set size:undefined disposed:false
+38 silly placeDep ROOT node-addon-api@7.1.1 OK for: canvas@3.2.5 want: ^7.0.0
+39 silly placeDep ROOT prebuild-install@7.1.3 OK for: canvas@3.2.5 want: ^7.1.3
+40 silly fetch manifest rc@^1.2.7
+41 silly packumentCache full:https://registry.npmjs.org/rc cache-miss
+42 silly fetch manifest pump@^3.0.0
+43 silly packumentCache full:https://registry.npmjs.org/pump cache-miss
+44 silly fetch manifest tar-fs@^2.0.0
+45 silly packumentCache full:https://registry.npmjs.org/tar-fs cache-miss
+46 silly fetch manifest node-abi@^3.3.0
+47 silly packumentCache full:https://registry.npmjs.org/node-abi cache-miss
+48 silly fetch manifest simple-get@^4.0.0
+49 silly packumentCache full:https://registry.npmjs.org/simple-get cache-miss
+50 silly fetch manifest tunnel-agent@^0.6.0
+51 silly packumentCache full:https://registry.npmjs.org/tunnel-agent cache-miss
+52 silly fetch manifest mkdirp-classic@^0.5.3
+53 silly packumentCache full:https://registry.npmjs.org/mkdirp-classic cache-miss
+54 silly fetch manifest expand-template@^2.0.3
+55 silly packumentCache full:https://registry.npmjs.org/expand-template cache-miss
+56 silly fetch manifest napi-build-utils@^2.0.0
+57 silly packumentCache full:https://registry.npmjs.org/napi-build-utils cache-miss
+58 silly fetch manifest github-from-package@0.0.0
+59 silly packumentCache full:https://registry.npmjs.org/github-from-package cache-miss
+60 http fetch GET 200 https://registry.npmjs.org/rc 177ms (cache miss)
+61 silly packumentCache full:https://registry.npmjs.org/rc set size:undefined disposed:false
+62 http fetch GET 200 https://registry.npmjs.org/node-abi 215ms (cache miss)
+63 silly packumentCache full:https://registry.npmjs.org/node-abi set size:undefined disposed:false
+64 http fetch GET 200 https://registry.npmjs.org/simple-get 508ms (cache miss)
+65 silly packumentCache full:https://registry.npmjs.org/simple-get set size:undefined disposed:false
+66 http fetch GET 200 https://registry.npmjs.org/pump 525ms (cache miss)
+67 silly packumentCache full:https://registry.npmjs.org/pump set size:undefined disposed:false
+68 http fetch GET 200 https://registry.npmjs.org/tar-fs 626ms (cache miss)
+69 silly packumentCache full:https://registry.npmjs.org/tar-fs set size:undefined disposed:false
+70 http fetch GET 200 https://registry.npmjs.org/github-from-package 630ms (cache miss)
+71 silly packumentCache full:https://registry.npmjs.org/github-from-package set size:undefined disposed:false
+72 http fetch GET 200 https://registry.npmjs.org/mkdirp-classic 633ms (cache miss)
+73 silly packumentCache full:https://registry.npmjs.org/mkdirp-classic set size:undefined disposed:false
+74 http fetch GET 200 https://registry.npmjs.org/expand-template 635ms (cache miss)
+75 silly packumentCache full:https://registry.npmjs.org/expand-template set size:undefined disposed:false
+76 http fetch GET 200 https://registry.npmjs.org/napi-build-utils 636ms (cache miss)
+77 silly packumentCache full:https://registry.npmjs.org/napi-build-utils set size:undefined disposed:false
+78 http fetch GET 200 https://registry.npmjs.org/tunnel-agent 740ms (cache miss)
+79 silly packumentCache full:https://registry.npmjs.org/tunnel-agent set size:undefined disposed:false
+80 silly placeDep ROOT expand-template@2.0.3 OK for: prebuild-install@7.1.3 want: ^2.0.3
+81 silly placeDep ROOT github-from-package@0.0.0 OK for: prebuild-install@7.1.3 want: 0.0.0
+82 silly placeDep ROOT mkdirp-classic@0.5.3 OK for: prebuild-install@7.1.3 want: ^0.5.3
+83 silly placeDep ROOT napi-build-utils@2.0.0 OK for: prebuild-install@7.1.3 want: ^2.0.0
+84 silly placeDep ROOT node-abi@3.104.0 OK for: prebuild-install@7.1.3 want: ^3.3.0
+85 silly placeDep ROOT pump@3.0.4 OK for: prebuild-install@7.1.3 want: ^3.0.0
+86 silly placeDep ROOT rc@1.2.8 OK for: prebuild-install@7.1.3 want: ^1.2.7
+87 silly placeDep ROOT simple-get@4.0.1 OK for: prebuild-install@7.1.3 want: ^4.0.0
+88 silly placeDep ROOT tar-fs@2.1.6 OK for: prebuild-install@7.1.3 want: ^2.0.0
+89 silly placeDep ROOT tunnel-agent@0.6.0 OK for: prebuild-install@7.1.3 want: ^0.6.0
+90 silly fetch manifest semver@^7.3.5
+91 silly packumentCache full:https://registry.npmjs.org/semver cache-miss
+92 silly fetch manifest end-of-stream@^1.1.0
+93 silly packumentCache full:https://registry.npmjs.org/end-of-stream cache-miss
+94 silly fetch manifest once@^1.3.1
+95 silly packumentCache full:https://registry.npmjs.org/once cache-miss
+96 silly fetch manifest ini@~1.3.0
+97 silly packumentCache full:https://registry.npmjs.org/ini cache-miss
+98 silly fetch manifest deep-extend@^0.6.0
+99 silly packumentCache full:https://registry.npmjs.org/deep-extend cache-miss
+100 silly fetch manifest strip-json-comments@~2.0.1
+101 silly packumentCache full:https://registry.npmjs.org/strip-json-comments cache-miss
+102 silly fetch manifest decompress-response@^6.0.0
+103 silly packumentCache full:https://registry.npmjs.org/decompress-response cache-miss
+104 silly fetch manifest once@^1.3.1
+105 silly packumentCache full:https://registry.npmjs.org/once cache-miss
+106 silly fetch manifest simple-concat@^1.0.0
+107 silly packumentCache full:https://registry.npmjs.org/simple-concat cache-miss
+108 silly fetch manifest chownr@^1.1.1
+109 silly packumentCache full:https://registry.npmjs.org/chownr cache-miss
+110 silly fetch manifest tar-stream@^2.1.4
+111 silly packumentCache full:https://registry.npmjs.org/tar-stream cache-miss
+112 http fetch GET 200 https://registry.npmjs.org/once 321ms (cache miss)
+113 silly packumentCache full:https://registry.npmjs.org/once set size:undefined disposed:false
+114 silly fetch manifest safe-buffer@^5.0.1
+115 silly packumentCache full:https://registry.npmjs.org/safe-buffer cache-miss
+116 http fetch GET 200 https://registry.npmjs.org/end-of-stream 343ms (cache miss)
+117 silly packumentCache full:https://registry.npmjs.org/end-of-stream set size:undefined disposed:false
+118 http fetch GET 200 https://registry.npmjs.org/strip-json-comments 348ms (cache miss)
+119 silly packumentCache full:https://registry.npmjs.org/strip-json-comments set size:undefined disposed:false
+120 http fetch GET 200 https://registry.npmjs.org/once 351ms (cache miss)
+121 silly packumentCache full:https://registry.npmjs.org/once set size:undefined disposed:false
+122 http fetch GET 200 https://registry.npmjs.org/deep-extend 359ms (cache miss)
+123 silly packumentCache full:https://registry.npmjs.org/deep-extend set size:undefined disposed:false
+124 http fetch GET 200 https://registry.npmjs.org/ini 364ms (cache miss)
+125 silly packumentCache full:https://registry.npmjs.org/ini set size:undefined disposed:false
+126 http fetch GET 200 https://registry.npmjs.org/decompress-response 365ms (cache miss)
+127 silly packumentCache full:https://registry.npmjs.org/decompress-response set size:undefined disposed:false
+128 http fetch GET 200 https://registry.npmjs.org/simple-concat 383ms (cache miss)
+129 silly packumentCache full:https://registry.npmjs.org/simple-concat set size:undefined disposed:false
+130 http fetch GET 200 https://registry.npmjs.org/semver 394ms (cache miss)
+131 silly packumentCache full:https://registry.npmjs.org/semver set size:undefined disposed:false
+132 http fetch GET 200 https://registry.npmjs.org/chownr 397ms (cache miss)
+133 silly packumentCache full:https://registry.npmjs.org/chownr set size:undefined disposed:false
+134 http fetch GET 200 https://registry.npmjs.org/tar-stream 498ms (cache miss)
+135 silly packumentCache full:https://registry.npmjs.org/tar-stream set size:undefined disposed:false
+136 http fetch GET 200 https://registry.npmjs.org/safe-buffer 212ms (cache miss)
+137 silly packumentCache full:https://registry.npmjs.org/safe-buffer set size:undefined disposed:false
+138 silly placeDep node_modules/node-abi semver@7.8.6 OK for: node-abi@3.104.0 want: ^7.3.5
+139 silly placeDep ROOT end-of-stream@1.4.5 OK for: pump@3.0.4 want: ^1.1.0
+140 silly placeDep ROOT once@1.4.0 OK for: pump@3.0.4 want: ^1.3.1
+141 silly fetch manifest once@^1.4.0
+142 silly packumentCache full:https://registry.npmjs.org/once cache-miss
+143 silly fetch manifest wrappy@1
+144 silly packumentCache full:https://registry.npmjs.org/wrappy cache-miss
+145 http cache https://registry.npmjs.org/once 65ms (cache hit)
+146 silly packumentCache full:https://registry.npmjs.org/once set size:11752 disposed:false
+147 http fetch GET 200 https://registry.npmjs.org/wrappy 158ms (cache miss)
+148 silly packumentCache full:https://registry.npmjs.org/wrappy set size:undefined disposed:false
+149 silly placeDep ROOT wrappy@1.0.2 OK for: once@1.4.0 want: 1
+150 silly placeDep ROOT deep-extend@0.6.0 OK for: rc@1.2.8 want: ^0.6.0
+151 silly placeDep ROOT ini@1.3.8 OK for: rc@1.2.8 want: ~1.3.0
+152 silly placeDep node_modules/rc strip-json-comments@2.0.1 OK for: rc@1.2.8 want: ~2.0.1
+153 silly placeDep ROOT decompress-response@6.0.0 OK for: simple-get@4.0.1 want: ^6.0.0
+154 silly placeDep ROOT simple-concat@1.0.1 OK for: simple-get@4.0.1 want: ^1.0.0
+155 silly fetch manifest mimic-response@^3.1.0
+156 silly packumentCache full:https://registry.npmjs.org/mimic-response cache-miss
+157 http fetch GET 200 https://registry.npmjs.org/mimic-response 134ms (cache miss)
+158 silly packumentCache full:https://registry.npmjs.org/mimic-response set size:undefined disposed:false
+159 silly placeDep ROOT mimic-response@3.1.0 OK for: decompress-response@6.0.0 want: ^3.1.0
+160 silly placeDep ROOT chownr@1.1.4 OK for: tar-fs@2.1.6 want: ^1.1.1
+161 silly placeDep ROOT tar-stream@2.2.0 OK for: tar-fs@2.1.6 want: ^2.1.4
+162 silly fetch manifest bl@^4.0.3
+163 silly packumentCache full:https://registry.npmjs.org/bl cache-miss
+164 silly fetch manifest inherits@^2.0.3
+165 silly packumentCache full:https://registry.npmjs.org/inherits cache-miss
+166 silly fetch manifest fs-constants@^1.0.0
+167 silly packumentCache full:https://registry.npmjs.org/fs-constants cache-miss
+168 silly fetch manifest readable-stream@^3.1.1
+169 silly packumentCache full:https://registry.npmjs.org/readable-stream cache-miss
+170 http fetch GET 200 https://registry.npmjs.org/inherits 223ms (cache miss)
+171 silly packumentCache full:https://registry.npmjs.org/inherits set size:undefined disposed:false
+172 http fetch GET 200 https://registry.npmjs.org/fs-constants 262ms (cache miss)
+173 silly packumentCache full:https://registry.npmjs.org/fs-constants set size:undefined disposed:false
+174 http fetch GET 200 https://registry.npmjs.org/bl 300ms (cache miss)
+175 silly packumentCache full:https://registry.npmjs.org/bl set size:undefined disposed:false
+176 http fetch GET 200 https://registry.npmjs.org/readable-stream 331ms (cache miss)
+177 silly packumentCache full:https://registry.npmjs.org/readable-stream set size:undefined disposed:false
+178 silly placeDep ROOT bl@4.1.0 OK for: tar-stream@2.2.0 want: ^4.0.3
+179 silly placeDep ROOT fs-constants@1.0.0 OK for: tar-stream@2.2.0 want: ^1.0.0
+180 silly placeDep ROOT inherits@2.0.4 OK for: tar-stream@2.2.0 want: ^2.0.3
+181 silly placeDep ROOT readable-stream@3.6.2 OK for: tar-stream@2.2.0 want: ^3.1.1
+182 silly fetch manifest buffer@^5.5.0
+183 silly packumentCache full:https://registry.npmjs.org/buffer cache-miss
+184 silly fetch manifest inherits@^2.0.4
+185 silly packumentCache full:https://registry.npmjs.org/inherits cache-miss
+186 silly fetch manifest readable-stream@^3.4.0
+187 silly packumentCache full:https://registry.npmjs.org/readable-stream cache-miss
+188 silly fetch manifest string_decoder@^1.1.1
+189 silly packumentCache full:https://registry.npmjs.org/string_decoder cache-miss
+190 silly fetch manifest util-deprecate@^1.0.1
+191 silly packumentCache full:https://registry.npmjs.org/util-deprecate cache-miss
+192 http cache https://registry.npmjs.org/readable-stream 48ms (cache hit)
+193 silly packumentCache full:https://registry.npmjs.org/readable-stream set size:264538 disposed:false
+194 http cache https://registry.npmjs.org/inherits 55ms (cache hit)
+195 silly packumentCache full:https://registry.npmjs.org/inherits set size:12925 disposed:false
+196 http fetch GET 200 https://registry.npmjs.org/util-deprecate 189ms (cache miss)
+197 silly packumentCache full:https://registry.npmjs.org/util-deprecate set size:undefined disposed:false
+198 http fetch GET 200 https://registry.npmjs.org/string_decoder 194ms (cache miss)
+199 silly packumentCache full:https://registry.npmjs.org/string_decoder set size:undefined disposed:false
+200 http fetch GET 200 https://registry.npmjs.org/buffer 211ms (cache miss)
+201 silly packumentCache full:https://registry.npmjs.org/buffer set size:undefined disposed:false
+202 silly placeDep ROOT buffer@5.7.1 OK for: bl@4.1.0 want: ^5.5.0
+203 silly fetch manifest base64-js@^1.3.1
+204 silly packumentCache full:https://registry.npmjs.org/base64-js cache-miss
+205 silly fetch manifest ieee754@^1.1.13
+206 silly packumentCache full:https://registry.npmjs.org/ieee754 cache-miss
+207 http fetch GET 200 https://registry.npmjs.org/ieee754 277ms (cache miss)
+208 silly packumentCache full:https://registry.npmjs.org/ieee754 set size:undefined disposed:false
+209 http fetch GET 200 https://registry.npmjs.org/base64-js 372ms (cache miss)
+210 silly packumentCache full:https://registry.npmjs.org/base64-js set size:undefined disposed:false
+211 silly placeDep ROOT base64-js@1.5.1 OK for: buffer@5.7.1 want: ^1.3.1
+212 silly placeDep ROOT ieee754@1.2.1 OK for: buffer@5.7.1 want: ^1.1.13
+213 silly placeDep ROOT string_decoder@1.4.0 OK for: readable-stream@3.6.2 want: ^1.1.1
+214 silly placeDep ROOT util-deprecate@1.0.2 OK for: readable-stream@3.6.2 want: ^1.0.1
+215 silly fetch manifest safe-buffer@~5.2.0
+216 silly packumentCache full:https://registry.npmjs.org/safe-buffer cache-miss
+217 http cache https://registry.npmjs.org/safe-buffer 256ms (cache hit)
+218 silly packumentCache full:https://registry.npmjs.org/safe-buffer set size:41183 disposed:false
+219 silly placeDep ROOT safe-buffer@5.2.1 OK for: string_decoder@1.4.0 want: ~5.2.0
+220 silly reify mark retired [
+220 silly reify   'C:\\Users\\lenovo\\GradePath\\node_modules\\eslint',
+220 silly reify   'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\eslint',
+220 silly reify   'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\eslint.cmd',
+220 silly reify   'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\eslint.ps1'
+220 silly reify ]
+221 silly reify mark retired [
+221 silly reify   'C:\\Users\\lenovo\\GradePath\\node_modules\\typescript',
+221 silly reify   'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\tsc',
+221 silly reify   'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\tsc.cmd',
+221 silly reify   'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\tsc.ps1',
+221 silly reify   'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\tsserver',
+221 silly reify   'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\tsserver.cmd',
+221 silly reify   'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\tsserver.ps1'
+221 silly reify ]
+222 silly reify moves {
+222 silly reify   'C:\\Users\\lenovo\\GradePath\\node_modules\\eslint': 'C:\\Users\\lenovo\\GradePath\\node_modules\\.eslint-2o3WoU3Z',
+222 silly reify   'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\eslint': 'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\.eslint-AJBL37ON',
+222 silly reify   'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\eslint.cmd': 'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\.eslint.cmd-Gn9CBxtH',
+222 silly reify   'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\eslint.ps1': 'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\.eslint.ps1-fJbDeaAQ',
+222 silly reify   'C:\\Users\\lenovo\\GradePath\\node_modules\\typescript': 'C:\\Users\\lenovo\\GradePath\\node_modules\\.typescript-urQJIwpt',
+222 silly reify   'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\tsc': 'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\.tsc-v3us6duL',
+222 silly reify   'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\tsc.cmd': 'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\.tsc.cmd-JMLCSmYA',
+222 silly reify   'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\tsc.ps1': 'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\.tsc.ps1-kGxL7OAc',
+222 silly reify   'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\tsserver': 'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\.tsserver-aLN6Xtcb',
+222 silly reify   'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\tsserver.cmd': 'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\.tsserver.cmd-Hh0h5urQ',
+222 silly reify   'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\tsserver.ps1': 'C:\\Users\\lenovo\\GradePath\\node_modules\\.bin\\.tsserver.ps1-n550AwZA'
+222 silly reify }
+223 http cache safe-buffer@https://registry.npmjs.org/safe-buffer/-/safe-buffer-5.2.1.tgz 0ms (cache hit)
+224 http cache util-deprecate@https://registry.npmjs.org/util-deprecate/-/util-deprecate-1.0.2.tgz 0ms (cache hit)
+225 http cache ieee754@https://registry.npmjs.org/ieee754/-/ieee754-1.2.1.tgz 0ms (cache hit)
+226 http cache base64-js@https://registry.npmjs.org/base64-js/-/base64-js-1.5.1.tgz 0ms (cache hit)
+227 http cache buffer@https://registry.npmjs.org/buffer/-/buffer-5.7.1.tgz 0ms (cache hit)
+228 http cache string_decoder@https://registry.npmjs.org/string_decoder/-/string_decoder-1.4.0.tgz 0ms (cache hit)
+229 http cache inherits@https://registry.npmjs.org/inherits/-/inherits-2.0.4.tgz 0ms (cache hit)
+230 http cache readable-stream@https://registry.npmjs.org/readable-stream/-/readable-stream-3.6.2.tgz 1ms (cache hit)
+231 http cache fs-constants@https://registry.npmjs.org/fs-constants/-/fs-constants-1.0.0.tgz 0ms (cache hit)
+232 http cache chownr@https://registry.npmjs.org/chownr/-/chownr-1.1.4.tgz 0ms (cache hit)
+233 http cache tar-stream@https://registry.npmjs.org/tar-stream/-/tar-stream-2.2.0.tgz 0ms (cache hit)
+234 http cache mimic-response@https://registry.npmjs.org/mimic-response/-/mimic-response-3.1.0.tgz 0ms (cache hit)
+235 http cache deep-extend@https://registry.npmjs.org/deep-extend/-/deep-extend-0.6.0.tgz 0ms (cache hit)
+236 http cache simple-concat@https://registry.npmjs.org/simple-concat/-/simple-concat-1.0.1.tgz 0ms (cache hit)
+237 http cache ini@https://registry.npmjs.org/ini/-/ini-1.3.8.tgz 0ms (cache hit)
+238 http cache bl@https://registry.npmjs.org/bl/-/bl-4.1.0.tgz 0ms (cache hit)
+239 http cache wrappy@https://registry.npmjs.org/wrappy/-/wrappy-1.0.2.tgz 0ms (cache hit)
+240 http cache once@https://registry.npmjs.org/once/-/once-1.4.0.tgz 0ms (cache hit)
+241 http cache decompress-response@https://registry.npmjs.org/decompress-response/-/decompress-response-6.0.0.tgz 0ms (cache hit)
+242 http cache tar-fs@https://registry.npmjs.org/tar-fs/-/tar-fs-2.1.6.tgz 0ms (cache hit)
+243 http cache tunnel-agent@https://registry.npmjs.org/tunnel-agent/-/tunnel-agent-0.6.0.tgz 0ms (cache hit)
+244 http cache end-of-stream@https://registry.npmjs.org/end-of-stream/-/end-of-stream-1.4.5.tgz 0ms (cache hit)
+245 http cache rc@https://registry.npmjs.org/rc/-/rc-1.2.8.tgz 0ms (cache hit)
+246 http cache simple-get@https://registry.npmjs.org/simple-get/-/simple-get-4.0.1.tgz 0ms (cache hit)
+247 http cache pump@https://registry.npmjs.org/pump/-/pump-3.0.4.tgz 0ms (cache hit)
+248 http cache github-from-package@https://registry.npmjs.org/github-from-package/-/github-from-package-0.0.0.tgz 0ms (cache hit)
+249 http cache napi-build-utils@https://registry.npmjs.org/napi-build-utils/-/napi-build-utils-2.0.0.tgz 0ms (cache hit)
+250 http cache mkdirp-classic@https://registry.npmjs.org/mkdirp-classic/-/mkdirp-classic-0.5.3.tgz 0ms (cache hit)
+251 http cache expand-template@https://registry.npmjs.org/expand-template/-/expand-template-2.0.3.tgz 0ms (cache hit)
+252 http cache path2d@https://registry.npmjs.org/path2d/-/path2d-0.2.2.tgz 0ms (cache hit)
+253 http cache prebuild-install@https://registry.npmjs.org/prebuild-install/-/prebuild-install-7.1.3.tgz 0ms (cache hit)
+254 http cache canvas@https://registry.npmjs.org/canvas/-/canvas-3.2.5.tgz 0ms (cache hit)
+255 http cache pdfjs-dist@https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-4.8.69.tgz 0ms (cache hit)
+256 http cache node-abi@https://registry.npmjs.org/node-abi/-/node-abi-3.104.0.tgz 0ms (cache hit)
+257 silly tarball no local data for safe-buffer@https://registry.npmjs.org/safe-buffer/-/safe-buffer-5.2.1.tgz. Extracting by manifest.
+258 http cache strip-json-comments@https://registry.npmjs.org/strip-json-comments/-/strip-json-comments-2.0.1.tgz 0ms (cache hit)
+259 silly tarball no local data for util-deprecate@https://registry.npmjs.org/util-deprecate/-/util-deprecate-1.0.2.tgz. Extracting by manifest.
+260 http cache eslint@https://registry.npmjs.org/eslint/-/eslint-9.39.5.tgz 1ms (cache hit)
+261 silly tarball no local data for ieee754@https://registry.npmjs.org/ieee754/-/ieee754-1.2.1.tgz. Extracting by manifest.
+262 silly tarball no local data for base64-js@https://registry.npmjs.org/base64-js/-/base64-js-1.5.1.tgz. Extracting by manifest.
+263 silly tarball no local data for buffer@https://registry.npmjs.org/buffer/-/buffer-5.7.1.tgz. Extracting by manifest.
+264 silly tarball no local data for string_decoder@https://registry.npmjs.org/string_decoder/-/string_decoder-1.4.0.tgz. Extracting by manifest.
+265 silly tarball no local data for inherits@https://registry.npmjs.org/inherits/-/inherits-2.0.4.tgz. Extracting by manifest.
+266 silly tarball no local data for readable-stream@https://registry.npmjs.org/readable-stream/-/readable-stream-3.6.2.tgz. Extracting by manifest.
+267 silly tarball no local data for fs-constants@https://registry.npmjs.org/fs-constants/-/fs-constants-1.0.0.tgz. Extracting by manifest.
+268 silly tarball no local data for chownr@https://registry.npmjs.org/chownr/-/chownr-1.1.4.tgz. Extracting by manifest.
+269 silly tarball no local data for tar-stream@https://registry.npmjs.org/tar-stream/-/tar-stream-2.2.0.tgz. Extracting by manifest.
+270 silly tarball no local data for mimic-response@https://registry.npmjs.org/mimic-response/-/mimic-response-3.1.0.tgz. Extracting by manifest.
+271 silly tarball no local data for deep-extend@https://registry.npmjs.org/deep-extend/-/deep-extend-0.6.0.tgz. Extracting by manifest.
+272 silly tarball no local data for simple-concat@https://registry.npmjs.org/simple-concat/-/simple-concat-1.0.1.tgz. Extracting by manifest.
+273 silly tarball no local data for ini@https://registry.npmjs.org/ini/-/ini-1.3.8.tgz. Extracting by manifest.
+274 silly tarball no local data for bl@https://registry.npmjs.org/bl/-/bl-4.1.0.tgz. Extracting by manifest.
+275 silly tarball no local data for wrappy@https://registry.npmjs.org/wrappy/-/wrappy-1.0.2.tgz. Extracting by manifest.
+276 silly tarball no local data for once@https://registry.npmjs.org/once/-/once-1.4.0.tgz. Extracting by manifest.
+277 silly tarball no local data for decompress-response@https://registry.npmjs.org/decompress-response/-/decompress-response-6.0.0.tgz. Extracting by manifest.
+278 silly tarball no local data for tar-fs@https://registry.npmjs.org/tar-fs/-/tar-fs-2.1.6.tgz. Extracting by manifest.
+279 silly tarball no local data for tunnel-agent@https://registry.npmjs.org/tunnel-agent/-/tunnel-agent-0.6.0.tgz. Extracting by manifest.
+280 silly tarball no local data for end-of-stream@https://registry.npmjs.org/end-of-stream/-/end-of-stream-1.4.5.tgz. Extracting by manifest.
+281 silly tarball no local data for rc@https://registry.npmjs.org/rc/-/rc-1.2.8.tgz. Extracting by manifest.
+282 silly tarball no local data for simple-get@https://registry.npmjs.org/simple-get/-/simple-get-4.0.1.tgz. Extracting by manifest.
+283 silly tarball no local data for pump@https://registry.npmjs.org/pump/-/pump-3.0.4.tgz. Extracting by manifest.
+284 silly tarball no local data for github-from-package@https://registry.npmjs.org/github-from-package/-/github-from-package-0.0.0.tgz. Extracting by manifest.
+285 silly tarball no local data for napi-build-utils@https://registry.npmjs.org/napi-build-utils/-/napi-build-utils-2.0.0.tgz. Extracting by manifest.
+286 silly tarball no local data for mkdirp-classic@https://registry.npmjs.org/mkdirp-classic/-/mkdirp-classic-0.5.3.tgz. Extracting by manifest.
+287 silly tarball no local data for expand-template@https://registry.npmjs.org/expand-template/-/expand-template-2.0.3.tgz. Extracting by manifest.
+288 silly tarball no local data for path2d@https://registry.npmjs.org/path2d/-/path2d-0.2.2.tgz. Extracting by manifest.
+289 silly tarball no local data for prebuild-install@https://registry.npmjs.org/prebuild-install/-/prebuild-install-7.1.3.tgz. Extracting by manifest.
+290 silly tarball no local data for canvas@https://registry.npmjs.org/canvas/-/canvas-3.2.5.tgz. Extracting by manifest.
+291 silly tarball no local data for pdfjs-dist@https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-4.8.69.tgz. Extracting by manifest.
+292 http cache node-addon-api@https://registry.npmjs.org/node-addon-api/-/node-addon-api-7.1.1.tgz 0ms (cache hit)
+293 http cache semver@https://registry.npmjs.org/semver/-/semver-7.8.6.tgz 0ms (cache hit)
+294 http cache typescript@https://registry.npmjs.org/typescript/-/typescript-5.9.3.tgz 0ms (cache hit)
+295 silly tarball no local data for node-abi@https://registry.npmjs.org/node-abi/-/node-abi-3.104.0.tgz. Extracting by manifest.
+296 silly tarball no local data for strip-json-comments@https://registry.npmjs.org/strip-json-comments/-/strip-json-comments-2.0.1.tgz. Extracting by manifest.
+297 silly tarball no local data for eslint@https://registry.npmjs.org/eslint/-/eslint-9.39.5.tgz. Extracting by manifest.
+298 silly tarball no local data for node-addon-api@https://registry.npmjs.org/node-addon-api/-/node-addon-api-7.1.1.tgz. Extracting by manifest.
+299 silly tarball no local data for semver@https://registry.npmjs.org/semver/-/semver-7.8.6.tgz. Extracting by manifest.
+300 silly tarball no local data for typescript@https://registry.npmjs.org/typescript/-/typescript-5.9.3.tgz. Extracting by manifest.
+301 http fetch GET 200 https://registry.npmjs.org/string_decoder/-/string_decoder-1.4.0.tgz 1175ms (cache miss)
+302 http fetch GET 200 https://registry.npmjs.org/ieee754/-/ieee754-1.2.1.tgz 1306ms (cache miss)
+303 http fetch GET 200 https://registry.npmjs.org/fs-constants/-/fs-constants-1.0.0.tgz 1539ms (cache miss)
+304 http fetch GET 200 https://registry.npmjs.org/chownr/-/chownr-1.1.4.tgz 1539ms (cache miss)
+305 http fetch GET 200 https://registry.npmjs.org/decompress-response/-/decompress-response-6.0.0.tgz 1740ms (cache miss)
+306 http fetch GET 200 https://registry.npmjs.org/util-deprecate/-/util-deprecate-1.0.2.tgz 1789ms (cache miss)
+307 http fetch GET 200 https://registry.npmjs.org/inherits/-/inherits-2.0.4.tgz 1808ms (cache miss)
+308 http fetch GET 200 https://registry.npmjs.org/wrappy/-/wrappy-1.0.2.tgz 1838ms (cache miss)
+309 http fetch GET 200 https://registry.npmjs.org/once/-/once-1.4.0.tgz 1878ms (cache miss)
+310 http fetch GET 200 https://registry.npmjs.org/base64-js/-/base64-js-1.5.1.tgz 1905ms (cache miss)
+311 http fetch GET 200 https://registry.npmjs.org/github-from-package/-/github-from-package-0.0.0.tgz 1928ms (cache miss)
+312 http fetch GET 200 https://registry.npmjs.org/end-of-stream/-/end-of-stream-1.4.5.tgz 1962ms (cache miss)
+313 http fetch GET 200 https://registry.npmjs.org/mkdirp-classic/-/mkdirp-classic-0.5.3.tgz 1963ms (cache miss)
+314 http fetch GET 200 https://registry.npmjs.org/strip-json-comments/-/strip-json-comments-2.0.1.tgz 1970ms (cache miss)
+315 http fetch GET 200 https://registry.npmjs.org/tunnel-agent/-/tunnel-agent-0.6.0.tgz 2017ms (cache miss)
+316 http fetch GET 200 https://registry.npmjs.org/expand-template/-/expand-template-2.0.3.tgz 2023ms (cache miss)
+317 http fetch GET 200 https://registry.npmjs.org/node-abi/-/node-abi-3.104.0.tgz 2111ms (cache miss)
+318 http fetch GET 200 https://registry.npmjs.org/ini/-/ini-1.3.8.tgz 2156ms (cache miss)
+319 http fetch GET 200 https://registry.npmjs.org/mimic-response/-/mimic-response-3.1.0.tgz 2169ms (cache miss)
+320 http fetch GET 200 https://registry.npmjs.org/napi-build-utils/-/napi-build-utils-2.0.0.tgz 2179ms (cache miss)
+321 http fetch GET 200 https://registry.npmjs.org/simple-concat/-/simple-concat-1.0.1.tgz 2218ms (cache miss)
+322 http fetch GET 200 https://registry.npmjs.org/simple-get/-/simple-get-4.0.1.tgz 2229ms (cache miss)
+323 http fetch GET 200 https://registry.npmjs.org/deep-extend/-/deep-extend-0.6.0.tgz 2257ms (cache miss)
+324 http fetch GET 200 https://registry.npmjs.org/safe-buffer/-/safe-buffer-5.2.1.tgz 2305ms (cache miss)
+325 http fetch GET 200 https://registry.npmjs.org/tar-stream/-/tar-stream-2.2.0.tgz 2294ms (cache miss)
+326 http fetch GET 200 https://registry.npmjs.org/buffer/-/buffer-5.7.1.tgz 2328ms (cache miss)
+327 http fetch GET 200 https://registry.npmjs.org/path2d/-/path2d-0.2.2.tgz 2302ms (cache miss)
+328 http fetch GET 200 https://registry.npmjs.org/pump/-/pump-3.0.4.tgz 2345ms (cache miss)
+329 http fetch GET 200 https://registry.npmjs.org/rc/-/rc-1.2.8.tgz 2426ms (cache miss)
+330 http fetch GET 200 https://registry.npmjs.org/prebuild-install/-/prebuild-install-7.1.3.tgz 2535ms (cache miss)
+331 http fetch GET 200 https://registry.npmjs.org/bl/-/bl-4.1.0.tgz 2570ms (cache miss)
+332 warn deprecated prebuild-install@7.1.3: No longer maintained. Please contact the author of the relevant native addon; alternatives are available.
+333 http fetch GET 200 https://registry.npmjs.org/tar-fs/-/tar-fs-2.1.6.tgz 2835ms (cache miss)
+334 http fetch GET 200 https://registry.npmjs.org/node-addon-api/-/node-addon-api-7.1.1.tgz 2770ms (cache miss)
+335 http fetch GET 200 https://registry.npmjs.org/readable-stream/-/readable-stream-3.6.2.tgz 3298ms (cache miss)
+336 http fetch GET 200 https://registry.npmjs.org/canvas/-/canvas-3.2.5.tgz 4071ms (cache miss)
+337 http fetch GET 200 https://registry.npmjs.org/semver/-/semver-7.8.6.tgz 4003ms (cache miss)
+338 http fetch GET 200 https://registry.npmjs.org/typescript/-/typescript-5.9.3.tgz 10016ms (cache miss)
+339 http fetch GET 200 https://registry.npmjs.org/eslint/-/eslint-9.39.5.tgz 13580ms (cache miss)
+340 warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+341 http fetch GET 200 https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-4.8.69.tgz 14008ms (cache miss)
+342 info run canvas@3.2.5 install node_modules/canvas prebuild-install -r napi || node-gyp rebuild
+343 info run canvas@3.2.5 install { code: 0, signal: null }
+344 silly ADD node_modules/safe-buffer
+345 silly ADD node_modules/util-deprecate
+346 silly ADD node_modules/string_decoder
+347 silly ADD node_modules/ieee754
+348 silly ADD node_modules/base64-js
+349 silly ADD node_modules/buffer
+350 silly ADD node_modules/readable-stream
+351 silly ADD node_modules/inherits
+352 silly ADD node_modules/fs-constants
+353 silly ADD node_modules/bl
+354 silly ADD node_modules/tar-stream
+355 silly ADD node_modules/chownr
+356 silly ADD node_modules/mimic-response
+357 silly ADD node_modules/simple-concat
+358 silly ADD node_modules/decompress-response
+359 silly ADD node_modules/ini
+360 silly ADD node_modules/deep-extend
+361 silly ADD node_modules/wrappy
+362 silly ADD node_modules/once
+363 silly ADD node_modules/end-of-stream
+364 silly ADD node_modules/tunnel-agent
+365 silly ADD node_modules/tar-fs
+366 silly ADD node_modules/simple-get
+367 silly ADD node_modules/rc
+368 silly ADD node_modules/rc/node_modules/strip-json-comments
+369 silly ADD node_modules/pump
+370 silly ADD node_modules/node-abi
+371 silly ADD node_modules/node-abi/node_modules/semver
+372 silly ADD node_modules/napi-build-utils
+373 silly ADD node_modules/mkdirp-classic
+374 silly ADD node_modules/github-from-package
+375 silly ADD node_modules/expand-template
+376 silly ADD node_modules/prebuild-install
+377 silly ADD node_modules/node-addon-api
+378 silly ADD node_modules/path2d
+379 silly ADD node_modules/canvas
+380 silly ADD node_modules/pdfjs-dist
+381 silly CHANGE node_modules/typescript
+382 silly CHANGE node_modules/eslint
+383 verbose cwd C:\Users\lenovo\GradePath
+384 verbose os Windows_NT 10.0.26300
+385 verbose node v24.16.0
+386 verbose npm  v11.13.0
+387 notice
+387 notice New [31mmajor[39m version of npm available! [31m11.13.0[39m -> [34m12.2.3[39m
+387 notice Changelog: [34mhttps://github.com/npm/cli/releases/tag/v12.2.3[39m
+387 notice To update run: [4mnpm install -g npm@12.2.3[24m
+387 notice  { force: true, Symbol(proc-log.meta): true }
+388 verbose exit 0
+389 info ok

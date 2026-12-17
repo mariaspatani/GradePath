@@ -72,6 +72,6 @@ export default function ModeBanner() {
     );
   }
 
-  // Real mode, no user → LoginCard is showing, don't render banner
+  // Real mode, no user → RequireAuth is redirecting to /login; hide the banner.
   return null;
 }

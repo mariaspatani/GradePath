@@ -3,24 +3,23 @@
 /**
  * src/lib/context/AppModeContext.tsx
  *
- * Provides the app-wide mode (demo / real) and the current authenticated user.
+ * Module-scoped application mode (demo / real) and the authenticated user.
  *
- * DEMO MODE:
- *   - All pages render from demoData.ts.
- *   - No Supabase auth required.
- *   - No real database records are read or written (except marksheet uploads,
- *     which silently require auth and show a sign-in prompt when absent).
+ * The URL route is the source of truth for the mode:
+ *   /academic/demo   /academic/real   /career/demo   /career/real
  *
- * REAL MODE:
- *   - Supabase auth is required.
- *   - If not authenticated, LoginCard is shown instead of app content.
- *   - Pages read from real DB (Phase 2 — placeholders return demo data today
- *     until real DB queries are implemented per page).
- *   - On logout, user is set to null; LoginCard is shown again.
- *   - Cached demo data is never shown as a fallback for real-mode failures.
+ * Each module route mounts its own <AppModeProvider>, so Academic and Career
+ * hold independent demo/real state. `setMode` simply navigates to the matching
+ * route for the current module; it never mutates shared global state.
  *
- * Mode is persisted in localStorage under "gradepath_mode".
- * On SSR the initial mode defaults to "demo" and is hydrated client-side.
+ * DEMO MODE
+ *   - Pages render from sample data (demoData.ts / careerDemoData.ts).
+ *   - No Supabase auth call is made.
+ *
+ * REAL MODE
+ *   - The single Supabase session is observed here (getUser + onAuthStateChange).
+ *   - Protected by <RequireAuth>, which redirects to /login when signed out.
+ *   - On sign out the user is cleared and RequireAuth redirects to /login.
  */
 
 import {
@@ -31,51 +30,59 @@ import {
   useCallback,
   type ReactNode,
 } from "react";
+import { useRouter } from "next/navigation";
+import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/utils/supabase/client";
-import type { AppMode, AppUser } from "@/lib/types";
-
-// ─── Context shape ────────────────────────────────────────────────────────────
+import type { AppMode, AppModule, AppUser } from "@/lib/types";
 
 interface AppModeContextValue {
-  /** Current application mode */
+  /** Current mode for the mounted module. */
   mode: AppMode;
-
-  /** Switch mode. If switching to "real" with no session, sets mode and
-   *  lets AppShell show the LoginCard — does NOT auto-redirect. */
+  /** Which module this provider serves. */
+  module: AppModule;
+  /** Navigate to the demo/real route of this module. */
   setMode: (m: AppMode) => void;
-
-  /** Authenticated user, or null in demo mode / when not signed in. */
+  /** Authenticated user, or null in demo mode / when signed out. */
   user: AppUser | null;
-
-  /** Whether an auth check is in progress on mount. */
+  /** Whether the initial auth check is still running (real mode only). */
   authLoading: boolean;
-
-  /** Sign the current user out and return to demo mode. */
+  /** Sign the user out (stays in real mode; RequireAuth then shows login). */
   signOut: () => Promise<void>;
 }
 
 const AppModeContext = createContext<AppModeContextValue | null>(null);
 
-const LS_KEY = "gradepath_mode";
+/** Normalises a Supabase user into the lightweight AppUser shape. */
+function toAppUser(u: User | null): AppUser | null {
+  if (!u) return null;
+  const meta = (u.user_metadata ?? {}) as Record<string, unknown>;
+  return {
+    id: u.id,
+    email: u.email ?? null,
+    display_name:
+      (meta.display_name as string | undefined) ??
+      (meta.full_name as string | undefined) ??
+      u.email ??
+      null,
+  };
+}
 
-// ─── Provider ─────────────────────────────────────────────────────────────────
-
-export function AppModeProvider({ children }: { children: ReactNode }) {
-  // Default to "demo" for SSR — hydrated from localStorage on mount
-  const [mode, _setMode] = useState<AppMode>("demo");
+export function AppModeProvider({
+  module,
+  initialMode,
+  children,
+}: {
+  module: AppModule;
+  initialMode: AppMode;
+  children: ReactNode;
+}) {
+  const router = useRouter();
+  // Mode is fixed by the route this provider was mounted for.
+  const [mode] = useState<AppMode>(initialMode);
   const [user, setUser] = useState<AppUser | null>(null);
-  const [authLoading, setAuthLoading] = useState(false);
+  const [authLoading, setAuthLoading] = useState(initialMode === "real");
 
-  // ── Read persisted mode from localStorage after mount ──────────────────────
-  useEffect(() => {
-    const stored = localStorage.getItem(LS_KEY) as AppMode | null;
-    if (stored === "real") {
-      _setMode("real");
-    }
-  }, []);
-
-  // ── Watch Supabase auth state ──────────────────────────────────────────────
-  // Only active when mode === "real". In demo mode we never call Supabase auth.
+  // Observe the Supabase session only in real mode (demo never touches auth).
   useEffect(() => {
     if (mode !== "real") {
       setUser(null);
@@ -85,74 +92,46 @@ export function AppModeProvider({ children }: { children: ReactNode }) {
 
     setAuthLoading(true);
     const supabase = createClient();
+    let active = true;
 
-    // Initial session check
     supabase.auth.getUser().then(({ data }) => {
-      if (data.user) {
-        setUser({
-          id: data.user.id,
-          email: data.user.email ?? null,
-          display_name:
-            (data.user.user_metadata?.display_name as string | undefined) ??
-            (data.user.user_metadata?.full_name as string | undefined) ??
-            data.user.email ??
-            null,
-        });
-      } else {
-        setUser(null);
-      }
+      if (!active) return;
+      setUser(toAppUser(data.user));
       setAuthLoading(false);
     });
 
-    // Subscribe to auth changes (login, logout, token refresh)
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        if (session?.user) {
-          setUser({
-            id: session.user.id,
-            email: session.user.email ?? null,
-            display_name:
-              (session.user.user_metadata?.display_name as string | undefined) ??
-              (session.user.user_metadata?.full_name as string | undefined) ??
-              session.user.email ??
-              null,
-          });
-        } else {
-          // Logged out — clear user; AppShell will show LoginCard
-          setUser(null);
-        }
-      }
-    );
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(toAppUser(session?.user ?? null));
+    });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, [mode]);
 
-  // ── setMode: persist and update ────────────────────────────────────────────
-  const setMode = useCallback((m: AppMode) => {
-    localStorage.setItem(LS_KEY, m);
-    _setMode(m);
-    // Switching to demo: immediately clear user (no Supabase call needed)
-    if (m === "demo") {
-      setUser(null);
-    }
-  }, []);
+  // Navigating to the route is what actually "switches" mode.
+  const setMode = useCallback(
+    (m: AppMode) => router.push(`/${module}/${m}`),
+    [router, module]
+  );
 
-  // ── signOut ────────────────────────────────────────────────────────────────
   const signOut = useCallback(async () => {
     const supabase = createClient();
     await supabase.auth.signOut();
-    // onAuthStateChange fires → sets user to null
-    // Keep mode as "real" so the LoginCard is shown — user chose real mode
+    // onAuthStateChange clears the user; RequireAuth redirects to /login.
   }, []);
 
   return (
-    <AppModeContext.Provider value={{ mode, setMode, user, authLoading, signOut }}>
+    <AppModeContext.Provider
+      value={{ mode, module, setMode, user, authLoading, signOut }}
+    >
       {children}
     </AppModeContext.Provider>
   );
 }
-
-// ─── Hook ─────────────────────────────────────────────────────────────────────
 
 export function useAppMode(): AppModeContextValue {
   const ctx = useContext(AppModeContext);
