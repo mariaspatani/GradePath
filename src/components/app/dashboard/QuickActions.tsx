@@ -6,12 +6,15 @@ interface QuickActionsProps {
   onTabChange: (tab: AppTab) => void;
 }
 
-const ACTIONS = [
-  { label: "Add previous results", sub: "Sem 1–5", tab: null },
-  { label: "Enter current marks", sub: "Sem 6", tab: null },
-  { label: "Calculate SGPA", sub: "", tab: null },
-  { label: "Plan target CGPA", sub: "", tab: "plan" as AppTab },
-  { label: "Compare scenarios", sub: "", tab: "scen" as AppTab },
+// Every quick action maps to an existing page/tab. "Add previous results"
+// opens the Previous Results page, which hosts the marksheet upload section
+// and the semester-result entry form.
+const ACTIONS: { label: string; sub: string; tab: AppTab }[] = [
+  { label: "Add previous results", sub: "Sem 1–5", tab: "results" },
+  { label: "Enter current marks", sub: "Sem 6", tab: "current" },
+  { label: "Calculate SGPA", sub: "", tab: "sgpa" },
+  { label: "Plan target CGPA", sub: "", tab: "plan" },
+  { label: "Compare scenarios", sub: "", tab: "scen" },
 ];
 
 export default function QuickActions({ onTabChange }: QuickActionsProps) {
@@ -28,7 +31,7 @@ export default function QuickActions({ onTabChange }: QuickActionsProps) {
       {ACTIONS.map((a) => (
         <button
           key={a.label}
-          onClick={() => a.tab && onTabChange(a.tab)}
+          onClick={() => onTabChange(a.tab)}
           style={{
             padding: "16px 12px",
             borderRadius: 22,

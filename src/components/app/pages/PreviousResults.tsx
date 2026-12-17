@@ -6,6 +6,7 @@ import DemoBadge from "@/components/ui/DemoBadge";
 import ProgressBar from "@/components/ui/ProgressBar";
 import EmptyState from "@/components/ui/EmptyState";
 import MarksheetUploads from "./MarksheetUploads";
+import ResultsEntryForm from "./ResultsEntryForm";
 import { useAcademicData } from "@/lib/context/AcademicDataContext";
 import { useAppMode } from "@/lib/context/AppModeContext";
 import { GRADE_COLORS, fmt } from "@/lib/demoData";
@@ -127,6 +128,9 @@ export default function PreviousResults() {
           </Card>
         );
       })}
+
+      {/* ── Add previous results (manual entry / review before saving) ── */}
+      <ResultsEntryForm />
 
       {/* ── Marksheet upload section (live — uses real Supabase) ── */}
       <MarksheetUploads />

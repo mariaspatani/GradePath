@@ -199,9 +199,15 @@ export async function uploadMarksheet(
     // Delete the row to prevent an orphaned "pending" record.
     await admin.from("uploads").delete().eq("id", uploadId);
 
+    // Surface a specific message when the error is configuration-related
+    // (e.g. the private "marksheets" bucket has not been provisioned), so the
+    // problem is diagnosable rather than a generic "try again".
+    const isMissingBucket = /bucket/i.test(storageError.message);
     return {
       success: false,
-      error: "File upload failed. Please try again.",
+      error: isMissingBucket
+        ? `Storage bucket "${BUCKET}" is not available. Please contact support.`
+        : "File upload failed. Please try again.",
     };
   }
 
