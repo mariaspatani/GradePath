@@ -25,15 +25,17 @@ export default function ResetPasswordForm() {
 
   useEffect(() => {
     let active = true;
-    try {
-      const supabase = createClient();
-      supabase.auth.getUser().then(({ data }) => {
-        if (!active) return;
-        setStatus(data.user ? "ready" : "no-session");
-      });
-    } catch {
-      if (active) setStatus("no-session");
-    }
+    (async () => {
+      let hasSession = false;
+      try {
+        const supabase = createClient();
+        const { data } = await supabase.auth.getUser();
+        hasSession = Boolean(data.user);
+      } catch {
+        hasSession = false;
+      }
+      if (active) setStatus(hasSession ? "ready" : "no-session");
+    })();
     return () => {
       active = false;
     };

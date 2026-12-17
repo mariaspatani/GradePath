@@ -17,8 +17,8 @@
  *     disabled; otherwise it explains that a confirmation email was sent.
  */
 
-import { useEffect, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { AuthError } from "@supabase/supabase-js";
 import { createClient } from "@/utils/supabase/client";
 import { authConfigIssue, describeAuthError } from "@/lib/authMessages";
@@ -58,22 +58,25 @@ const BRAND_POINTS = [
 
 export default function AuthForm({ view }: { view: AuthView }) {
   const router = useRouter();
-  const [next, setNext] = useState(SAFE_DEFAULT);
+  const searchParams = useSearchParams();
+
+  // Read ?next= (open-redirect safe) so post-login redirects land on the module
+  // + mode originally chosen. Derived during render rather than in an effect.
+  const next = useMemo(() => {
+    const raw = searchParams.get("next");
+    return raw && raw.startsWith("/") && !raw.startsWith("//") ? raw : SAFE_DEFAULT;
+  }, [searchParams]);
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [showPw, setShowPw] = useState(false);
-  const [msg, setMsg] = useState<Msg | null>(null);
+  // Surface any ?error= handed back by the /auth/callback route.
+  const [msg, setMsg] = useState<Msg | null>(() => {
+    const err = searchParams.get("error");
+    return err ? { ok: false, text: err } : null;
+  });
   const [busy, setBusy] = useState(false);
-
-  // Read ?next= (open-redirect safe) and any ?error= from the callback route.
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const raw = params.get("next");
-    if (raw && raw.startsWith("/") && !raw.startsWith("//")) setNext(raw);
-    const err = params.get("error");
-    if (err) setMsg({ ok: false, text: err });
-  }, []);
 
   // Already signed in? Skip the form (sign-in / sign-up only).
   useEffect(() => {

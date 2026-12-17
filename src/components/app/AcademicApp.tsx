@@ -9,6 +9,7 @@
  */
 
 import { AppModeProvider } from "@/lib/context/AppModeContext";
+import { AcademicDataProvider } from "@/lib/context/AcademicDataContext";
 import RequireAuth from "@/components/auth/RequireAuth";
 import AppShell from "./AppShell";
 import type { AppMode } from "@/lib/types";
@@ -16,13 +17,15 @@ import type { AppMode } from "@/lib/types";
 export default function AcademicApp({ mode }: { mode: AppMode }) {
   return (
     <AppModeProvider module="academic" initialMode={mode}>
-      {mode === "real" ? (
-        <RequireAuth next="/academic/real">
+      <AcademicDataProvider>
+        {mode === "real" ? (
+          <RequireAuth next="/academic/real">
+            <AppShell />
+          </RequireAuth>
+        ) : (
           <AppShell />
-        </RequireAuth>
-      ) : (
-        <AppShell />
-      )}
+        )}
+      </AcademicDataProvider>
     </AppModeProvider>
   );
 }

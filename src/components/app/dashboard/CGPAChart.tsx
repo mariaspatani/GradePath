@@ -1,27 +1,47 @@
 "use client";
 
 import Card from "@/components/ui/Card";
-import {
-  SEMESTERS,
-  PROJ_SGPA,
-  PROJ_CREDITS,
-  DONE_CREDITS,
-  DONE_POINTS,
-} from "@/lib/demoData";
+import EmptyState from "@/components/ui/EmptyState";
+import { useAcademicData } from "@/lib/context/AcademicDataContext";
+
+const TITLE_STYLE: React.CSSProperties = {
+  fontFamily: "var(--font-manrope), sans-serif",
+  fontSize: 18,
+  marginBottom: 14,
+  color: "var(--ink)",
+};
 
 export default function CGPAChart() {
-  // Build cumulative CGPA points
+  const d = useAcademicData();
+
+  // Build cumulative CGPA points from verified semesters.
   const pts: number[] = [];
   let cumPts = 0;
   let cumCr = 0;
-  SEMESTERS.forEach((s) => {
+  d.semesters.forEach((s) => {
     cumPts += s.sgpa * s.credits;
     cumCr += s.credits;
-    pts.push(cumPts / cumCr);
+    if (cumCr > 0) pts.push(cumPts / cumCr);
   });
-  // Projected point
-  const projCGPA = (DONE_POINTS + PROJ_SGPA * PROJ_CREDITS) / (DONE_CREDITS + PROJ_CREDITS);
-  pts.push(projCGPA);
+  // Projected point (only when a projection exists).
+  if (d.projSgpa != null && d.projCredits > 0 && d.doneCredits + d.projCredits > 0) {
+    pts.push(
+      (d.donePoints + d.projSgpa * d.projCredits) / (d.doneCredits + d.projCredits)
+    );
+  }
+
+  if (pts.length < 2) {
+    return (
+      <Card>
+        <h3 style={TITLE_STYLE}>CGPA progress</h3>
+        <EmptyState
+          compact
+          title="Not enough results to plot"
+          message="Add at least two semesters of results to see your CGPA progression."
+        />
+      </Card>
+    );
+  }
 
   const W = 560;
   const H = 210;
@@ -36,16 +56,7 @@ export default function CGPAChart() {
 
   return (
     <Card>
-      <h3
-        style={{
-          fontFamily: "var(--font-manrope), sans-serif",
-          fontSize: 18,
-          marginBottom: 14,
-          color: "var(--ink)",
-        }}
-      >
-        CGPA progress
-      </h3>
+      <h3 style={TITLE_STYLE}>CGPA progress</h3>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         width="100%"
@@ -69,12 +80,7 @@ export default function CGPAChart() {
               y2={yFn(v)}
               stroke="#e6e0f5"
             />
-            <text
-              x="4"
-              y={yFn(v) + 4}
-              fontSize="11"
-              fill="#6E6585"
-            >
+            <text x="4" y={yFn(v) + 4} fontSize="11" fill="#6E6585">
               {v}
             </text>
           </g>
@@ -106,7 +112,7 @@ export default function CGPAChart() {
 
         {/* Data points */}
         {pts.map((v, i) => {
-          const isProj = i === count - 1;
+          const isProj = d.projSgpa != null && i === count - 1;
           return (
             <g key={i}>
               <circle
@@ -131,9 +137,11 @@ export default function CGPAChart() {
           );
         })}
       </svg>
-      <p style={{ fontSize: 13, color: "var(--mute)", marginTop: 14 }}>
-        Dashed point is a projection.
-      </p>
+      {d.projSgpa != null && (
+        <p style={{ fontSize: 13, color: "var(--mute)", marginTop: 14 }}>
+          Dashed point is a projection.
+        </p>
+      )}
     </Card>
   );
 }

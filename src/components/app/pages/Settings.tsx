@@ -4,15 +4,80 @@ import { useState } from "react";
 import Card from "@/components/ui/Card";
 import SectionHeader from "@/components/ui/SectionHeader";
 import { useAppMode } from "@/lib/context/AppModeContext";
+import { useAcademicData } from "@/lib/context/AcademicDataContext";
+import {
+  updateProfile,
+  getAcademicProfile,
+  updateAcademicProfile,
+} from "@/lib/data";
 
 export default function Settings() {
   const { mode, setMode, user, signOut } = useAppMode();
-  const [name, setName] = useState("Anjali");
-  const [regulation, setRegulation] = useState("2019");
-  const [totalCredits, setTotalCredits] = useState("180");
-  const [saved, setSaved] = useState(false);
+  const d = useAcademicData();
+  const isReal = mode === "real";
 
-  const save = () => { setSaved(true); setTimeout(()=>setSaved(false), 2000); };
+  const [name, setName] = useState(d.studentName ?? "");
+  const [semester, setSemester] = useState(
+    d.currentSemester != null ? String(d.currentSemester) : ""
+  );
+  const [regulation, setRegulation] = useState("");
+  const [totalCredits, setTotalCredits] = useState(
+    d.totalProgrammeCredits != null ? String(d.totalProgrammeCredits) : ""
+  );
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Real mode persists the two fields the schema actually stores — the profile
+  // display name (profiles.display_name) and the current semester
+  // (student_academic_profiles.current_semester) — through the shared data
+  // layer. Demo mode has no backend, so it only demonstrates the saved state.
+  const save = async () => {
+    setError(null);
+    if (!isReal) {
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const trimmed = name.trim();
+      const { error: profileError } = await updateProfile({
+        display_name: trimmed.length > 0 ? trimmed : null,
+      });
+      if (profileError) {
+        setError(profileError);
+        return;
+      }
+
+      const sem = Number(semester);
+      if (Number.isInteger(sem) && sem >= 1 && sem <= 20 && sem !== d.currentSemester) {
+        const { data: academic, error: academicError } = await getAcademicProfile();
+        if (academicError || !academic) {
+          d.reload();
+          setError(
+            "Your name was saved. Academic records must exist before the current semester can be updated."
+          );
+          return;
+        }
+        const { error: semesterError } = await updateAcademicProfile(academic.id, {
+          current_semester: sem,
+        });
+        if (semesterError) {
+          d.reload();
+          setError(semesterError);
+          return;
+        }
+      }
+
+      d.reload();
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const inputStyle: React.CSSProperties = {
     width:"100%", padding:"10px 14px", borderRadius:14,
@@ -34,28 +99,37 @@ export default function Settings() {
           </div>
           <div>
             <label style={{ fontSize:13, fontWeight:600, color:"var(--mute)", display:"block", marginBottom:6 }}>Programme</label>
-            <input defaultValue="B.Tech Computer Science & Engineering" style={inputStyle} placeholder="Programme name" />
+            <input defaultValue={d.programme ?? ""} style={inputStyle} placeholder="Programme name" />
           </div>
           <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:14 }}>
             <div>
               <label style={{ fontSize:13, fontWeight:600, color:"var(--mute)", display:"block", marginBottom:6 }}>KTU Regulation</label>
               <select value={regulation} onChange={e=>setRegulation(e.target.value)} style={selectStyle}>
+                <option value="">Not set</option>
                 <option value="2019">2019 Scheme</option>
                 <option value="2015">2015 Scheme</option>
               </select>
             </div>
             <div>
               <label style={{ fontSize:13, fontWeight:600, color:"var(--mute)", display:"block", marginBottom:6 }}>Total programme credits</label>
-              <input type="number" value={totalCredits} onChange={e=>setTotalCredits(e.target.value)} style={inputStyle} />
+              <input type="number" value={totalCredits} onChange={e=>setTotalCredits(e.target.value)} style={inputStyle} placeholder="Not available" />
             </div>
           </div>
           <div>
             <label style={{ fontSize:13, fontWeight:600, color:"var(--mute)", display:"block", marginBottom:6 }}>Current semester</label>
-            <select defaultValue="6" style={selectStyle}>
+            <select value={semester} onChange={e=>setSemester(e.target.value)} style={selectStyle}>
+              <option value="">Not set</option>
               {[1,2,3,4,5,6,7,8].map(s=><option key={s} value={s}>Semester {s}</option>)}
             </select>
           </div>
         </div>
+        {isReal && (
+          <p style={{ fontSize:12, color:"var(--mute)", marginTop:14, lineHeight:1.6 }}>
+            Your name and current semester are saved to your account. Programme,
+            regulation, credit totals and goal values are shown from your records
+            and are not synced to your account yet.
+          </p>
+        )}
       </Card>
 
       {/* Goals */}
@@ -64,11 +138,11 @@ export default function Settings() {
         <div style={{ display:"grid", gap:14 }}>
           <div>
             <label style={{ fontSize:13, fontWeight:600, color:"var(--mute)", display:"block", marginBottom:6 }}>Target CGPA</label>
-            <input type="number" defaultValue="8.5" min="0" max="10" step="0.1" style={inputStyle} />
+            <input type="number" defaultValue={d.targetCgpa != null ? String(d.targetCgpa) : ""} min="0" max="10" step="0.1" placeholder="Not set" style={inputStyle} />
           </div>
           <div>
             <label style={{ fontSize:13, fontWeight:600, color:"var(--mute)", display:"block", marginBottom:6 }}>Target graduation year</label>
-            <input defaultValue="2026" style={inputStyle} />
+            <input placeholder="Not set" style={inputStyle} />
           </div>
         </div>
       </Card>
@@ -196,12 +270,15 @@ export default function Settings() {
       </Card>
 
       {/* Save button */}
-      <div style={{ display:"flex", justifyContent:"flex-end", gap:12 }}>
+      <div style={{ display:"flex", justifyContent:"flex-end", alignItems:"center", gap:12, flexWrap:"wrap" }}>
+        {error && <span style={{ fontSize:13, fontWeight:600, color:"#c0392b", marginRight:"auto" }}>{error}</span>}
         {saved && <span style={{ display:"flex", alignItems:"center", fontSize:13, fontWeight:600, color:"#3d7a5b", gap:6 }}>
           <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
           Saved
         </span>}
-        <button onClick={save} className="btn" style={{ padding:"12px 28px" }}>Save settings</button>
+        <button onClick={save} disabled={saving} className="btn" style={{ padding:"12px 28px", opacity: saving ? .7 : 1, cursor: saving ? "wait" : "pointer" }}>
+          {saving ? "Saving…" : "Save settings"}
+        </button>
       </div>
     </div>
   );

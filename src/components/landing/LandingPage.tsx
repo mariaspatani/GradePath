@@ -8,9 +8,14 @@
  * module selection page at "/modules".
  */
 
-import { useRef, useCallback, useEffect, useState } from "react";
+import { useRef, useCallback, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Logo from "@/components/ui/Logo";
+
+/* Hydration-safe "is client" flag — false during SSR, true after mount,
+   without the setState-in-effect pattern (React Compiler friendly). */
+const subscribeNoop = () => () => {};
+const useIsClient = () => useSyncExternalStore(subscribeNoop, () => true, () => false);
 
 /* ── Orb helper ─────────────────────────────────────────────────────────── */
 function Orb({ size, top, left, color, delay = 0, duration = 8 }: {
@@ -214,9 +219,7 @@ export default function LandingPage() {
   const router = useRouter();
   const heroRef = useRef<HTMLDivElement>(null);
   const [mousePos, setMousePos] = useState({ x: 0.5, y: 0.5 });
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => { setMounted(true); }, []);
+  const mounted = useIsClient();
 
   const handleMouseMove = useCallback((e: React.MouseEvent) => {
     const r = heroRef.current?.getBoundingClientRect();

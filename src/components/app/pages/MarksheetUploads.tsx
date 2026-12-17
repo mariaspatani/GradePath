@@ -114,8 +114,6 @@ export default function MarksheetUploads() {
 
   // ── Fetch uploads (browser client — RLS ensures only own rows) ─────────────
   const fetchUploads = useCallback(async () => {
-    setLoading(true);
-    setFetchError(null);
     try {
       const supabase = createClient();
       const { data, error } = await supabase
@@ -134,16 +132,26 @@ export default function MarksheetUploads() {
         }
       } else {
         setUploads((data as Upload[]) ?? []);
+        setFetchError(null);
       }
-    } catch (e) {
+    } catch {
       setFetchError("Could not load uploads. Check your connection.");
-      console.error("[MarksheetUploads] fetch error", e);
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { fetchUploads(); }, [fetchUploads]);
+  useEffect(() => {
+    // Defer the initial fetch to a microtask so it does not cascade renders
+    // synchronously from the effect body (react-hooks/set-state-in-effect).
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) void fetchUploads();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchUploads]);
 
   // ── Upload handler ──────────────────────────────────────────────────────────
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {

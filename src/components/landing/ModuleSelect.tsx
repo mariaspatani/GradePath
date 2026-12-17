@@ -8,9 +8,13 @@
  * each with its own theme, feature list and Demo / Real entry points.
  */
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Logo from "@/components/ui/Logo";
+
+/* Hydration-safe "is client" flag — see LandingPage. */
+const subscribeNoop = () => () => {};
+const useIsClient = () => useSyncExternalStore(subscribeNoop, () => true, () => false);
 
 interface ModuleDef {
   id: "academic" | "career";
@@ -150,8 +154,7 @@ function ModuleCard({ m }: { m: ModuleDef }) {
 
 export default function ModuleSelect() {
   const router = useRouter();
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => { setMounted(true); }, []);
+  const mounted = useIsClient();
 
   return (
     <div style={{ minHeight: "100vh", position: "relative", overflow: "hidden" }}>

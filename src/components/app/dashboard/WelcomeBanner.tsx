@@ -1,10 +1,32 @@
 "use client";
 
 import RingChart from "@/components/ui/RingChart";
-import { CURRENT_CGPA, DEFAULT_TARGET, DONE_CREDITS, fmt } from "@/lib/demoData";
+import { useAcademicData } from "@/lib/context/AcademicDataContext";
+import { fmt } from "@/lib/demoData";
 
 export default function WelcomeBanner() {
-  const progress = CURRENT_CGPA / DEFAULT_TARGET;
+  const d = useAcademicData();
+
+  const { currentCgpa, targetCgpa } = d;
+  const showRing = currentCgpa != null && targetCgpa != null;
+  const progress =
+    currentCgpa != null && targetCgpa != null && targetCgpa > 0
+      ? Math.min(currentCgpa / targetCgpa, 1)
+      : 0;
+
+  const badge = d.currentSemester
+    ? `Semester ${d.currentSemester} in progress`
+    : d.latestSem
+    ? `Up to Semester ${d.latestSem}`
+    : "No semester data yet";
+
+  const summary = d.isEmpty
+    ? "No academic results have been added yet. Add your semester results or upload a marksheet to get started."
+    : `You've completed ${d.doneCredits} credit${d.doneCredits === 1 ? "" : "s"} across ${
+        d.semesters.length
+      } semester${d.semesters.length === 1 ? "" : "s"}${
+        d.currentCgpa != null ? `. Your verified CGPA is ${fmt(d.currentCgpa)}.` : "."
+      }`;
 
   return (
     <section
@@ -36,7 +58,7 @@ export default function WelcomeBanner() {
             color: "var(--violet)",
           }}
         >
-          Semester 6 in progress
+          {badge}
         </span>
         <h2
           style={{
@@ -45,20 +67,21 @@ export default function WelcomeBanner() {
             color: "var(--ink)",
           }}
         >
-          Good evening, Anjali
+          Good evening, {d.studentName ?? "Student"}
         </h2>
-        <p style={{ margin: "6px 0 0", color: "#5a4f78", maxWidth: "42ch" }}>
-          You&rsquo;ve completed {DONE_CREDITS} credits across 5 semesters. Your verified CGPA is{" "}
-          {fmt(CURRENT_CGPA)}.
+        <p style={{ margin: "6px 0 0", color: "#5a4f78", maxWidth: "46ch" }}>
+          {summary}
         </p>
       </div>
-      <RingChart
-        progress={progress}
-        color1="#7B83E8"
-        color2="#E7A9B8"
-        centerLabel={`${Math.round(progress * 100)}%`}
-        centerSub="of target"
-      />
+      {showRing && (
+        <RingChart
+          progress={progress}
+          color1="#7B83E8"
+          color2="#E7A9B8"
+          centerLabel={`${Math.round(progress * 100)}%`}
+          centerSub="of target"
+        />
+      )}
     </section>
   );
 }

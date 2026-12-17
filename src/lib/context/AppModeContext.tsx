@@ -84,31 +84,32 @@ export function AppModeProvider({
 
   // Observe the Supabase session only in real mode (demo never touches auth).
   useEffect(() => {
-    if (mode !== "real") {
-      setUser(null);
-      setAuthLoading(false);
-      return;
-    }
+    if (mode !== "real") return;
 
-    setAuthLoading(true);
-    const supabase = createClient();
     let active = true;
+    let subscription: { unsubscribe: () => void } | null = null;
 
-    supabase.auth.getUser().then(({ data }) => {
-      if (!active) return;
-      setUser(toAppUser(data.user));
-      setAuthLoading(false);
-    });
+    (async () => {
+      try {
+        const supabase = createClient();
+        const { data } = await supabase.auth.getUser();
+        if (!active) return;
+        setUser(toAppUser(data.user));
+        setAuthLoading(false);
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(toAppUser(session?.user ?? null));
-    });
+        const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+          setUser(toAppUser(session?.user ?? null));
+        });
+        subscription = sub.subscription;
+      } catch {
+        // Misconfiguration — stop the spinner so RequireAuth can respond.
+        if (active) setAuthLoading(false);
+      }
+    })();
 
     return () => {
       active = false;
-      subscription.unsubscribe();
+      subscription?.unsubscribe();
     };
   }, [mode]);
 

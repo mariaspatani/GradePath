@@ -1,5 +1,0 @@
-fetched bytes: 13264
-version 4.8.69
-pages 1
-page 1: "Dummy PDF file"
-COMBINED: "Dummy PDF file"

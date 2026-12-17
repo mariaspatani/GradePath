@@ -14,6 +14,7 @@ import Analytics from "./pages/Analytics";
 import Settings from "./pages/Settings";
 import ModeBanner from "./ModeBanner";
 import { useAppMode } from "@/lib/context/AppModeContext";
+import { useAcademicData } from "@/lib/context/AcademicDataContext";
 import type { AppTab } from "@/lib/types";
 
 const PAGE_TITLES: Record<AppTab, string> = {
@@ -32,6 +33,7 @@ export default function AppShell() {
   const router = useRouter();
   const [tab, setTab] = useState<AppTab>("dash");
   const { mode, user } = useAppMode();
+  const { loading, error, reload } = useAcademicData();
 
   const content: Record<AppTab, React.ReactNode> = {
     dash:      <Dashboard onTabChange={setTab} />,
@@ -44,6 +46,12 @@ export default function AppShell() {
     analytics: <Analytics />,
     settings:  <Settings />,
   };
+
+  // Redirecting to /login happens in <RequireAuth>; here we only show the
+  // real-mode loading / error states so demo values can never flash.
+  const isReal = mode === "real";
+  const showLoading = isReal && loading;
+  const showError = isReal && !loading && !!error;
 
   // Subtitle shown in the page header chip
   const headerSub = mode === "demo"
@@ -95,7 +103,29 @@ export default function AppShell() {
             </div>
           </div>
 
-          {content[tab]}
+          {showLoading ? (
+            <div style={{ display: "grid", placeItems: "center", minHeight: 320, color: "var(--mute)", fontSize: 14 }}>
+              Loading your academic records…
+            </div>
+          ) : showError ? (
+            <div style={{
+              padding: "22px 24px", borderRadius: 20,
+              background: "#fde8e8", border: "1px solid rgba(192,57,43,.25)",
+              color: "#c0392b", fontSize: 14, display: "grid", gap: 12,
+            }}>
+              <div style={{ fontWeight: 700 }}>Could not load your academic records</div>
+              <div style={{ fontSize: 13, color: "#8a3b31" }}>{error}</div>
+              <button
+                onClick={reload}
+                className="btn"
+                style={{ justifySelf: "start", padding: "9px 18px", fontSize: 13 }}
+              >
+                Retry
+              </button>
+            </div>
+          ) : (
+            content[tab]
+          )}
         </main>
 
         <style>{`

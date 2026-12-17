@@ -2,13 +2,10 @@
 
 import { useRef, useCallback } from "react";
 import Card from "@/components/ui/Card";
-import {
-  CURRENT_CGPA,
-  DEFAULT_TARGET,
-  PROJ_SGPA,
-  SEMESTERS,
-  fmt,
-} from "@/lib/demoData";
+import { useAcademicData } from "@/lib/context/AcademicDataContext";
+import { fmt } from "@/lib/demoData";
+
+const NA = "Not available";
 
 interface Metric {
   label: string;
@@ -17,35 +14,6 @@ interface Metric {
   tagClass: "act" | "proj" | "goal";
   valueColor?: string;
 }
-
-const METRICS: Metric[] = [
-  {
-    label: "Current CGPA",
-    value: fmt(CURRENT_CGPA),
-    tag: "Verified",
-    tagClass: "act",
-  },
-  {
-    label: `Latest SGPA (Sem ${SEMESTERS.length})`,
-    value: fmt(SEMESTERS[SEMESTERS.length - 1].sgpa),
-    tag: "Verified",
-    tagClass: "act",
-  },
-  {
-    label: "Sem 6 SGPA",
-    value: fmt(PROJ_SGPA),
-    tag: "Projected",
-    tagClass: "proj",
-    valueColor: "#8a6118",
-  },
-  {
-    label: "Target CGPA",
-    value: fmt(DEFAULT_TARGET, 1),
-    tag: "Your goal",
-    tagClass: "goal",
-    valueColor: "var(--violet)",
-  },
-];
 
 const TAG_STYLES: Record<Metric["tagClass"], React.CSSProperties> = {
   act: {
@@ -65,6 +33,7 @@ const TAG_STYLES: Record<Metric["tagClass"], React.CSSProperties> = {
 
 function MetricCard({ metric }: { metric: Metric }) {
   const cardRef = useRef<HTMLDivElement>(null);
+  const isNa = metric.value === NA;
 
   const onMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     const c = cardRef.current;
@@ -91,9 +60,9 @@ function MetricCard({ metric }: { metric: Metric }) {
           <div
             style={{
               fontFamily: "var(--font-manrope), sans-serif",
-              fontSize: 44,
+              fontSize: isNa ? 20 : 44,
               fontWeight: 800,
-              lineHeight: 1.1,
+              lineHeight: isNa ? 2.2 : 1.1,
               marginTop: 6,
               color: metric.valueColor ?? "var(--ink)",
             }}
@@ -120,6 +89,37 @@ function MetricCard({ metric }: { metric: Metric }) {
 }
 
 export default function MetricCards() {
+  const d = useAcademicData();
+
+  const metrics: Metric[] = [
+    {
+      label: "Current CGPA",
+      value: d.currentCgpa != null ? fmt(d.currentCgpa) : NA,
+      tag: "Verified",
+      tagClass: "act",
+    },
+    {
+      label: d.latestSem != null ? `Latest SGPA (Sem ${d.latestSem})` : "Latest SGPA",
+      value: d.latestSgpa != null ? fmt(d.latestSgpa) : NA,
+      tag: "Verified",
+      tagClass: "act",
+    },
+    {
+      label: d.currentSemester != null ? `Sem ${d.currentSemester} SGPA` : "Projected SGPA",
+      value: d.projSgpa != null ? fmt(d.projSgpa) : NA,
+      tag: "Projected",
+      tagClass: "proj",
+      valueColor: "#8a6118",
+    },
+    {
+      label: "Target CGPA",
+      value: d.targetCgpa != null ? fmt(d.targetCgpa, 1) : NA,
+      tag: "Your goal",
+      tagClass: "goal",
+      valueColor: "var(--violet)",
+    },
+  ];
+
   return (
     <div
       className="metrics-grid"
@@ -130,7 +130,7 @@ export default function MetricCards() {
         margin: "22px 0",
       }}
     >
-      {METRICS.map((m) => (
+      {metrics.map((m) => (
         <MetricCard key={m.label} metric={m} />
       ))}
       <style>{`

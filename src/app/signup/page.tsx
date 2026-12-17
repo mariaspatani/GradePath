@@ -1,5 +1,10 @@
+import { Suspense } from "react";
 import AuthForm from "@/components/auth/AuthForm";
 
 export default function SignupPage() {
-  return <AuthForm view="signup" />;
+  return (
+    <Suspense fallback={null}>
+      <AuthForm view="signup" />
+    </Suspense>
+  );
 }
