@@ -38,8 +38,8 @@ const DEFAULT_SCHEME: SchemeConfig = {
   assignmentMax: 10,
   attendanceMax: 10,
   internalMax: 50,
-  externalMax: 100,
-  externalPassMin: 40,
+  externalMax: 50,
+  externalPassMin: 20,
 };
 
 function SubjectCard({
@@ -74,8 +74,11 @@ function SubjectCard({
   const effectiveSub: CurrentSubject = {
     ...sub,
     internalMax: sub.internalMax ?? scheme.internalMax,
-    externalMax: sub.externalMax ?? scheme.externalMax,
-    externalPassMin: sub.externalPassMin ?? scheme.externalPassMin,
+    externalMax:
+      sub.externalMax ?? Math.max(0, 100 - (sub.internalMax ?? scheme.internalMax)),
+    externalPassMin:
+      sub.externalPassMin ??
+      Math.round((sub.externalMax ?? Math.max(0, 100 - (sub.internalMax ?? scheme.internalMax))) * 0.4),
   };
 
   const pred = predictSubjectOutcome(effectiveSub);
@@ -605,11 +608,37 @@ export default function CurrentSemester({
             </div>
             <div>
               <label style={lbl}>Internal Max</label>
-              <input type="number" className="field" value={scheme.internalMax} onChange={(e) => setScheme((s) => ({ ...s, internalMax: Number(e.target.value) || 50 }))} />
+              <input
+                type="number"
+                className="field"
+                value={scheme.internalMax}
+                onChange={(e) => {
+                  const intMax = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                  const extMax = Math.max(0, 100 - intMax);
+                  setScheme((s) => ({
+                    ...s,
+                    internalMax: intMax,
+                    externalMax: extMax,
+                    externalPassMin: Math.round(extMax * 0.4),
+                  }));
+                }}
+              />
             </div>
             <div>
-              <label style={lbl}>External Max</label>
-              <input type="number" className="field" value={scheme.externalMax} onChange={(e) => setScheme((s) => ({ ...s, externalMax: Number(e.target.value) || 100 }))} />
+              <label style={lbl}>External Max (100 − Int)</label>
+              <input
+                type="number"
+                className="field"
+                value={scheme.externalMax}
+                onChange={(e) => {
+                  const extMax = Math.max(0, Number(e.target.value) || 0);
+                  setScheme((s) => ({
+                    ...s,
+                    externalMax: extMax,
+                    externalPassMin: Math.round(extMax * 0.4),
+                  }));
+                }}
+              />
             </div>
             <div>
               <label style={lbl}>External Pass Min</label>

@@ -267,6 +267,10 @@ function deriveRealAcademicData({
           }));
 
         const cr = c.credits ?? 0;
+        const internalMax = internal?.maximum_marks ?? 50;
+        const derivedExternalMax = Math.max(0, 100 - internalMax);
+        const externalMax = external?.maximum_marks ?? derivedExternalMax;
+
         currentSubjects.push({
           id: c.id,
           code,
@@ -276,7 +280,7 @@ function deriveRealAcademicData({
           creditSource: cr > 0 ? "manual" : "missing",
           type: "theory",
           internalMark: internal?.marks_obtained ?? null,
-          internalMax: internal?.maximum_marks ?? 50,
+          internalMax,
           assignmentMark: assignment?.marks_obtained ?? null,
           assignmentMax: assignment?.maximum_marks ?? 10,
           series1: series1?.marks_obtained ?? null,
@@ -286,8 +290,8 @@ function deriveRealAcademicData({
           attendanceMark: attendance?.marks_obtained ?? null,
           attendanceMax: attendance?.maximum_marks ?? 10,
           expectedExternal: external?.marks_obtained ?? null,
-          externalMax: external?.maximum_marks ?? 100,
-          externalPassMin: 40,
+          externalMax,
+          externalPassMin: Math.round(externalMax * 0.4),
           components: extraComponents,
         });
       }
@@ -319,8 +323,8 @@ function deriveRealAcademicData({
         attendanceMark: null,
         attendanceMax: 10,
         expectedExternal: null,
-        externalMax: 100,
-        externalPassMin: 40,
+        externalMax: 50,
+        externalPassMin: 20,
         components: [],
       });
     }

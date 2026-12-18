@@ -77,12 +77,36 @@ export interface SubjectEvaluation {
   passesExternal: boolean | null;
 }
 
+/**
+ * Resolves the subject's internal, external, and total maximum marks.
+ * By default, Total = 100 and External Maximum = 100 - Internal Maximum
+ * (e.g. Internal 40 -> External 60, Internal 50 -> External 50, Internal 60 -> External 40).
+ */
+export function resolveSubjectScale(sub: CurrentSubject): {
+  internalMax: number;
+  externalMax: number;
+  totalMax: number;
+  externalPassMin: number;
+} {
+  const internalMax = sub.internalMax != null && sub.internalMax > 0 ? sub.internalMax : 50;
+  const externalMax =
+    sub.externalMax != null && sub.externalMax > 0
+      ? sub.externalMax
+      : Math.max(0, 100 - internalMax);
+  const totalMax = internalMax + externalMax;
+  const externalPassMin =
+    sub.externalPassMin != null && sub.externalPassMin >= 0
+      ? sub.externalPassMin
+      : Math.round(externalMax * 0.4);
+  return { internalMax, externalMax, totalMax, externalPassMin };
+}
+
 export function deriveInternalAssessment(sub: CurrentSubject): {
   obtained: number;
   max: number;
   isProvisional: boolean;
 } | null {
-  const internalMax = sub.internalMax ?? 50;
+  const { internalMax } = resolveSubjectScale(sub);
   if (sub.internalMark != null) {
     return {
       obtained: Math.max(0, Math.min(sub.internalMark, internalMax)),
@@ -154,10 +178,7 @@ export function evaluateSubjectPrediction(
   sub: CurrentSubject,
   boundaries: GradeBoundary[] = DEFAULT_GRADE_BOUNDARIES
 ): SubjectEvaluation {
-  const internalMax = sub.internalMax ?? 50;
-  const externalMax = sub.externalMax ?? 100;
-  const externalPassMin = sub.externalPassMin ?? Math.round(externalMax * 0.4);
-  const totalMax = internalMax + externalMax;
+  const { internalMax, externalMax, totalMax, externalPassMin } = resolveSubjectScale(sub);
 
   const internal = deriveInternalAssessment(sub);
   const hasExternal = sub.expectedExternal != null;
@@ -412,10 +433,7 @@ export function computeTargetPlan(input: {
     .sort((a, b) => a.gradePoint - b.gradePoint);
 
   const subjectRequirements: SubjectTargetRequirement[] = input.currentSubjects.map((sub) => {
-    const internalMax = sub.internalMax ?? 50;
-    const externalMax = sub.externalMax ?? 100;
-    const externalPassMin = sub.externalPassMin ?? Math.round(externalMax * 0.4);
-    const totalMax = internalMax + externalMax;
+    const { internalMax, externalMax, totalMax, externalPassMin } = resolveSubjectScale(sub);
 
     const chosenBand =
       sortedAsc.find((b) => b.gradePoint >= effectiveTargetSgpa) ??
@@ -535,5 +553,76 @@ export function computeTargetPlan(input: {
     reason,
     subjectRequirements,
     recommendations,
+  };
+}
+
+export interface RequiredExternalResult {
+  targetGrade: string;
+  targetGradePoint: number;
+  requiredTotalMarks: number;
+  totalMax: number;
+  internalObtained: number | null;
+  internalMax: number;
+  externalMax: number;
+  externalPassMin: number;
+  requiredExternalMarks: number | null;
+  achievable: boolean;
+  reason: string;
+}
+
+/**
+ * Calculates the minimum external marks required for a subject to achieve a
+ * selected target grade:
+ *   Required External Marks = Required Total Marks for Target Grade - Internal Marks Obtained
+ */
+export function calculateRequiredExternalForGrade(
+  sub: CurrentSubject,
+  targetGrade: string,
+  boundaries: GradeBoundary[] = DEFAULT_GRADE_BOUNDARIES
+): RequiredExternalResult {
+  const { internalMax, externalMax, totalMax, externalPassMin } = resolveSubjectScale(sub);
+  const band =
+    boundaries.find((b) => b.grade === targetGrade) ??
+    boundaries[0];
+  const requiredTotalMarks = Math.ceil((band.minPct / 100) * totalMax);
+  const internal = deriveInternalAssessment(sub);
+
+  if (!internal) {
+    return {
+      targetGrade: band.grade,
+      targetGradePoint: band.gradePoint,
+      requiredTotalMarks,
+      totalMax,
+      internalObtained: null,
+      internalMax,
+      externalMax,
+      externalPassMin,
+      requiredExternalMarks: null,
+      achievable: false,
+      reason: "Internal marks are pending — enter internal marks first to calculate required external marks.",
+    };
+  }
+
+  const rawNeeded = Math.ceil(requiredTotalMarks - internal.obtained);
+  const requiredExternalMarks =
+    band.gradePoint > 0 ? Math.max(externalPassMin, Math.max(0, rawNeeded)) : 0;
+  const achievable = requiredExternalMarks <= externalMax;
+
+  const reason = achievable
+    ? `With ${internal.obtained}/${internalMax} internal, you need at least ${requiredExternalMarks}/${externalMax} in external to reach ${requiredTotalMarks}/${totalMax} (${band.grade}).`
+    : `Needs ${requiredExternalMarks}/${externalMax} in external (to reach ${requiredTotalMarks}/${totalMax} with ${internal.obtained}/${internalMax} internal), which exceeds the external maximum of ${externalMax}. Not achievable with current internal marks.`;
+
+  return {
+    targetGrade: band.grade,
+    targetGradePoint: band.gradePoint,
+    requiredTotalMarks,
+    totalMax,
+    internalObtained: internal.obtained,
+    internalMax,
+    externalMax,
+    externalPassMin,
+    requiredExternalMarks,
+    achievable,
+    reason,
   };
 }

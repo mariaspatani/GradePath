@@ -176,7 +176,7 @@ export async function saveCurrentSubjectAction(input: {
       entry_type: "expected",
       obtained: sub.expectedExternal,
       max: sub.externalMax,
-      defaultMax: 100,
+      defaultMax: Math.max(0, 100 - (sub.internalMax ?? 50)),
       notes: "Expected External",
     },
   ];
