@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Sora, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
@@ -19,9 +19,25 @@ const plusJakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "GradePath – Your Academic Journey, Visualised",
+  applicationName: "GradePath",
+  title: {
+    default: "GradePath – Your Academic Journey",
+    template: "GradePath | %s",
+  },
   description:
-    "Track SGPA and CGPA, test what-if exam outcomes, and see exactly what each upcoming semester needs to reach your target. Built first for KTU engineering students.",
+    "Track SGPA and CGPA, predict semester outcomes, plan target grades, and analyse your resume with AI. Built for engineering students.",
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon.png", type: "image/png" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: "/apple-icon.png",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#4F46E5",
 };
 
 export default function RootLayout({

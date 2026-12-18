@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Sidebar from "./Sidebar";
 import Dashboard from "./dashboard/Dashboard";
@@ -34,6 +34,10 @@ export default function AppShell() {
   const [tab, setTab] = useState<AppTab>("dash");
   const { mode, user } = useAppMode();
   const { loading, error, reload } = useAcademicData();
+
+  useEffect(() => {
+    document.title = `GradePath | ${PAGE_TITLES[tab]}`;
+  }, [tab]);
 
   const content: Record<AppTab, React.ReactNode> = {
     dash:      <Dashboard onTabChange={setTab} />,

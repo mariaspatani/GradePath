@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import CareerSidebar from "./career/CareerSidebar";
 import CareerDashboard from "./career/CareerDashboard";
 import ResumeAnalyser from "./career/ResumeAnalyser";
@@ -75,6 +75,10 @@ function CareerBody({
 export default function CareerShell() {
   const [tab, setTab] = useState<CareerTab>("dash");
   const { mode, user } = useAppMode();
+
+  useEffect(() => {
+    document.title = `GradePath | ${PAGE_TITLES[tab]}`;
+  }, [tab]);
 
   const headerSub = mode === "demo"
     ? "Demo Mode · Sample data only"

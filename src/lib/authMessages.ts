@@ -40,7 +40,7 @@ export function describeAuthError(
     case "invalid_credentials":
       return "Incorrect email or password. Please double-check and try again.";
     case "email_not_confirmed":
-      return "Your email address hasn't been confirmed yet. Open the confirmation link we emailed you, then sign in. Use “Resend confirmation” below if you can't find it.";
+      return "This account is not confirmed in Supabase yet. To allow immediate sign-in without email confirmation, disable 'Confirm email' in Supabase Dashboard → Authentication → Providers → Email.";
     case "user_already_exists":
     case "email_exists":
       return "An account with this email already exists. Try signing in instead.";
@@ -62,7 +62,7 @@ export function describeAuthError(
   // Fall back to a keyword sniff for known GoTrue messages.
   const lower = message.toLowerCase();
   if (lower.includes("email not confirmed")) {
-    return "Your email address hasn't been confirmed yet. Open the confirmation link we emailed you, then sign in.";
+    return "This account is not confirmed in Supabase yet. Disable 'Confirm email' in Supabase Dashboard → Authentication → Providers → Email to allow immediate sign-in.";
   }
   if (lower.includes("invalid login credentials")) {
     return "Incorrect email or password. Please double-check and try again.";

@@ -47,8 +47,9 @@ const SUBS: Record<AuthView, string> = {
 interface Msg {
   ok: boolean;
   text: string;
-  canResend?: boolean;
 }
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function asAuthError(e: unknown): AuthError {
   return (e instanceof Error ? e : new Error(String(e))) as AuthError;
@@ -76,10 +77,14 @@ export default function AuthForm({ view }: { view: AuthView }) {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [showPw, setShowPw] = useState(false);
-  // Surface any ?error= handed back by the /auth/callback route.
+  // Surface any ?error= handed back by /auth/callback or ?created=1 after signup.
   const [msg, setMsg] = useState<Msg | null>(() => {
     const err = searchParams.get("error");
-    return err ? { ok: false, text: err } : null;
+    if (err) return { ok: false, text: err };
+    if (view === "signin" && searchParams.get("created") === "1") {
+      return { ok: true, text: "Account created successfully. Please sign in." };
+    }
+    return null;
   });
   const [busy, setBusy] = useState(false);
 
@@ -102,12 +107,6 @@ export default function AuthForm({ view }: { view: AuthView }) {
 
   const configured = authConfigIssue() === null;
 
-  function emailRedirectTarget(): string {
-    const origin = window.location.origin;
-    const q = next !== SAFE_DEFAULT_PATH ? `?next=${encodeURIComponent(next)}` : "";
-    return `${origin}/auth/callback${q}`;
-  }
-
   function go(to: AuthView) {
     const q = next !== SAFE_DEFAULT_PATH ? `?next=${encodeURIComponent(next)}` : "";
     const path = to === "signin" ? "/login" : to === "signup" ? "/signup" : "/forgot-password";
@@ -116,20 +115,23 @@ export default function AuthForm({ view }: { view: AuthView }) {
   }
 
   async function handleSignIn() {
+    if (busy) return;
     setMsg(null);
+    const cleanEmail = email.trim();
+    if (!EMAIL_RE.test(cleanEmail)) {
+      setMsg({ ok: false, text: "Please enter a valid email address." });
+      return;
+    }
     setBusy(true);
     try {
       const supabase = createClient();
       const { error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
+        email: cleanEmail,
         password,
       });
       if (error) {
         const text = describeAuthError(error, "signin");
-        const code = (error as AuthError & { code?: string }).code;
-        const unconfirmed =
-          code === "email_not_confirmed" || /not confirmed/i.test(error.message);
-        setMsg({ ok: false, text, canResend: unconfirmed });
+        setMsg({ ok: false, text });
         return;
       }
       router.replace(next);
@@ -142,7 +144,18 @@ export default function AuthForm({ view }: { view: AuthView }) {
   }
 
   async function handleSignUp() {
+    if (busy) return;
     setMsg(null);
+    const cleanName = name.trim();
+    const cleanEmail = email.trim();
+    if (!cleanName) {
+      setMsg({ ok: false, text: "Please enter your full name." });
+      return;
+    }
+    if (!EMAIL_RE.test(cleanEmail)) {
+      setMsg({ ok: false, text: "Please enter a valid email address." });
+      return;
+    }
     if (password.length < 8) {
       setMsg({ ok: false, text: "Please choose a password with at least 8 characters." });
       return;
@@ -151,27 +164,37 @@ export default function AuthForm({ view }: { view: AuthView }) {
     try {
       const supabase = createClient();
       const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
+        email: cleanEmail,
         password,
         options: {
-          data: { display_name: name.trim() || email.trim() },
-          emailRedirectTo: emailRedirectTarget(),
+          data: { display_name: cleanName },
         },
       });
       if (error) {
         setMsg({ ok: false, text: describeAuthError(error, "signup") });
         return;
       }
-      // A session is only returned when email confirmation is disabled.
-      if (data.session) {
-        router.replace(next);
-        router.refresh();
+      // Supabase returns empty identities when an account already exists and confirmation is enabled.
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        setMsg({
+          ok: false,
+          text: "An account with this email already exists. Please sign in instead.",
+        });
         return;
       }
-      setMsg({
-        ok: true,
-        text: `Account created. We've emailed a confirmation link to ${email.trim()} — open it to activate your account, then sign in.`,
-      });
+      if (!data.session) {
+        setMsg({
+          ok: false,
+          text: "Account was created, but Supabase currently has Email Confirmation enabled so immediate sign-in is blocked. Disable 'Confirm email' in Supabase Dashboard → Authentication → Providers → Email.",
+        });
+        return;
+      }
+      // Sign out the auto-created session so the user lands on Sign In with their
+      // new credentials ready, preserving the intended module ?next= destination.
+      await supabase.auth.signOut();
+      const q = new URLSearchParams({ created: "1" });
+      if (next !== SAFE_DEFAULT_PATH) q.set("next", next);
+      router.replace(`/login?${q.toString()}`);
     } catch (e) {
       setMsg({ ok: false, text: describeAuthError(asAuthError(e), "signup") });
     } finally {
@@ -201,28 +224,6 @@ export default function AuthForm({ view }: { view: AuthView }) {
       });
     } catch (e) {
       setMsg({ ok: false, text: describeAuthError(asAuthError(e), "forgot") });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleResend() {
-    setMsg(null);
-    setBusy(true);
-    try {
-      const supabase = createClient();
-      const { error } = await supabase.auth.resend({
-        type: "signup",
-        email: email.trim(),
-        options: { emailRedirectTo: emailRedirectTarget() },
-      });
-      if (error) {
-        setMsg({ ok: false, text: describeAuthError(error, "signup") });
-        return;
-      }
-      setMsg({ ok: true, text: "Confirmation email sent. Check your inbox and spam folder." });
-    } catch (e) {
-      setMsg({ ok: false, text: describeAuthError(asAuthError(e), "signup") });
     } finally {
       setBusy(false);
     }
@@ -390,17 +391,6 @@ export default function AuthForm({ view }: { view: AuthView }) {
                 }}
               >
                 {msg.text}
-                {msg.canResend && (
-                  <button
-                    type="button"
-                    onClick={handleResend}
-                    className="link-btn"
-                    disabled={busy}
-                    style={{ display: "block", marginTop: 8, color: "#b03a2e", textDecoration: "underline" }}
-                  >
-                    Resend confirmation email
-                  </button>
-                )}
               </div>
             )}
 
