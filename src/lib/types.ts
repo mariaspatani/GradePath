@@ -14,11 +14,36 @@ export interface SubjectRecord {
   type: "theory" | "lab" | "project";
 }
 
+export type AssessmentCategory =
+  | "Sessional Exams"
+  | "Module Test"
+  | "Class Projects"
+  | "Projects"
+  | "Assignments"
+  | "Tutorials"
+  | "Seminars"
+  | "Self Study"
+  | "Internal Marks"
+  | "Lab Evaluation"
+  | "Lab Internal Test"
+  | "Other";
+
+export interface AssessmentComponentEntry {
+  category: AssessmentCategory;
+  componentName: string;
+  componentCode: string;
+  maximumMarks: number | null;
+  marksObtained: number | null;
+  status: "present" | "missing";
+}
+
 export interface CurrentSubject {
   id?: string;
   code: string;
   name: string;
   credits: number;
+  creditsConfirmed?: boolean;
+  creditSource?: "curriculum" | "manual" | "missing";
   type: "theory" | "lab" | "project";
   internalMark: number | null;
   internalMax?: number;
@@ -33,6 +58,7 @@ export interface CurrentSubject {
   expectedExternal: number | null;
   externalMax?: number;
   externalPassMin?: number;
+  components?: AssessmentComponentEntry[];
 }
 
 export type AppTab =

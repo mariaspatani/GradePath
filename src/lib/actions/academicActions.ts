@@ -12,7 +12,11 @@ import { GoogleGenAI } from "@google/genai";
 import { createClient as createUserClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { getAiConfigurationStatus } from "@/lib/ai/provider";
-import type { CurrentSubject } from "@/lib/types";
+import type {
+  AssessmentCategory,
+  AssessmentComponentEntry,
+  CurrentSubject,
+} from "@/lib/types";
 
 async function getAuthenticatedProfileId(): Promise<string> {
   const cookieStore = await cookies();
@@ -118,13 +122,14 @@ export async function saveCurrentSubjectAction(input: {
     courseResultId = newCourse.id as string;
   }
 
-  // 3. Upsert current_marks slots
+  // 3. Upsert current_marks slots (keep all assessment categories separate)
   const slots: Array<{
     component_code: string;
     entry_type: "actual" | "expected";
     obtained: number | null | undefined;
     max: number | undefined;
     defaultMax: number;
+    notes?: string;
   }> = [
     {
       component_code: "INTERNAL",
@@ -132,6 +137,7 @@ export async function saveCurrentSubjectAction(input: {
       obtained: sub.internalMark,
       max: sub.internalMax,
       defaultMax: 50,
+      notes: "Internal Marks",
     },
     {
       component_code: "SERIES_1",
@@ -139,6 +145,7 @@ export async function saveCurrentSubjectAction(input: {
       obtained: sub.series1,
       max: sub.series1Max,
       defaultMax: 30,
+      notes: "Sessional Exams — Series Exam 1",
     },
     {
       component_code: "SERIES_2",
@@ -146,6 +153,7 @@ export async function saveCurrentSubjectAction(input: {
       obtained: sub.series2,
       max: sub.series2Max,
       defaultMax: 30,
+      notes: "Sessional Exams — Series Exam 2",
     },
     {
       component_code: "ASSIGNMENT",
@@ -153,6 +161,7 @@ export async function saveCurrentSubjectAction(input: {
       obtained: sub.assignmentMark,
       max: sub.assignmentMax,
       defaultMax: 10,
+      notes: "Assignments",
     },
     {
       component_code: "ATTENDANCE",
@@ -160,6 +169,7 @@ export async function saveCurrentSubjectAction(input: {
       obtained: sub.attendanceMark,
       max: sub.attendanceMax,
       defaultMax: 10,
+      notes: "Attendance",
     },
     {
       component_code: "EXTERNAL",
@@ -167,8 +177,31 @@ export async function saveCurrentSubjectAction(input: {
       obtained: sub.expectedExternal,
       max: sub.externalMax,
       defaultMax: 100,
+      notes: "Expected External",
     },
   ];
+
+  // Also persist any extra extracted components (Module Test, Lab Evaluation, Seminar, etc.)
+  if (Array.isArray(sub.components)) {
+    for (const comp of sub.components) {
+      if (comp.marksObtained == null || !comp.componentCode) continue;
+      if (
+        slots.some(
+          (s) => s.component_code === comp.componentCode && s.entry_type === "actual"
+        )
+      ) {
+        continue;
+      }
+      slots.push({
+        component_code: comp.componentCode,
+        entry_type: "actual",
+        obtained: comp.marksObtained,
+        max: comp.maximumMarks ?? 50,
+        defaultMax: 50,
+        notes: `${comp.category} — ${comp.componentName}`,
+      });
+    }
+  }
 
   for (const s of slots) {
     if (s.obtained === null || s.obtained === undefined) continue;
@@ -182,6 +215,7 @@ export async function saveCurrentSubjectAction(input: {
         entry_type: s.entry_type,
         marks_obtained: obtained,
         maximum_marks: maxMarks,
+        notes: s.notes ?? null,
       },
       { onConflict: "course_result_id,component_code,entry_type" }
     );
@@ -212,19 +246,78 @@ export async function deleteCurrentSubjectAction(
   return { success: true };
 }
 
-export interface ExtractedInternalMarkRow {
-  code: string;
-  name: string;
-  internalMark: number | null;
-  internalMax: number | null;
-  series1: number | null;
-  series1Max: number | null;
-  series2: number | null;
-  series2Max: number | null;
-  assignmentMark: number | null;
-  assignmentMax: number | null;
-  attendanceMark: number | null;
-  attendanceMax: number | null;
+export interface ExtractedInternalSubject {
+  subjectCode: string;
+  subjectName: string;
+  semester: number | null;
+  credits: number;
+  creditsConfirmed: boolean;
+  creditSource: "curriculum" | "manual" | "missing";
+  components: AssessmentComponentEntry[];
+}
+
+export interface InternalMarksheetExtraction {
+  presentCategories: string[];
+  hasInternalMarks: boolean;
+  subjects: ExtractedInternalSubject[];
+}
+
+function normalizeCode(code: string): string {
+  return code.trim().toUpperCase().replace(/[\s\-_]+/g, "");
+}
+
+function toComponentCode(category: AssessmentCategory, componentName: string): string {
+  const lowName = componentName.toLowerCase();
+  if (category === "Sessional Exams") {
+    if (/2|ii|second/.test(lowName)) return "SERIES_2";
+    return "SERIES_1";
+  }
+  switch (category) {
+    case "Internal Marks":
+      return "INTERNAL";
+    case "Module Test":
+      return "MODULE_TEST";
+    case "Assignments":
+      return "ASSIGNMENT";
+    case "Tutorials":
+      return "TUTORIAL";
+    case "Seminars":
+      return "SEMINAR";
+    case "Class Projects":
+      return "CLASS_PROJECT";
+    case "Projects":
+      return "PROJECT";
+    case "Self Study":
+      return "SELF_STUDY";
+    case "Lab Evaluation":
+      return "LAB_EVALUATION";
+    case "Lab Internal Test":
+      return "LAB_INTERNAL_TEST";
+    default:
+      return (
+        componentName
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9]+/g, "_")
+          .slice(0, 32) || "OTHER"
+      );
+  }
+}
+
+function normalizeCategory(raw: unknown): AssessmentCategory {
+  const s = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  if (s.includes("sessional") || s.includes("series")) return "Sessional Exams";
+  if (s.includes("module")) return "Module Test";
+  if (s.includes("class project")) return "Class Projects";
+  if (s.includes("project")) return "Projects";
+  if (s.includes("assignment")) return "Assignments";
+  if (s.includes("tutorial")) return "Tutorials";
+  if (s.includes("seminar")) return "Seminars";
+  if (s.includes("self study") || s.includes("self-study")) return "Self Study";
+  if (s.includes("lab internal")) return "Lab Internal Test";
+  if (s.includes("lab eval")) return "Lab Evaluation";
+  if (s.includes("internal")) return "Internal Marks";
+  return "Other";
 }
 
 function getGeminiKeys(): string[] {
@@ -239,23 +332,33 @@ function getGeminiKeys(): string[] {
   return keys;
 }
 
-const INTERNAL_MARKSHEET_PROMPT = `Extract internal assessment / sessional marks from this student marksheet.
-Return ONLY valid JSON matching this exact schema (use null if a field is not visible — never invent marks):
+const INTERNAL_MARKSHEET_PROMPT = `Extract all assessment marks from this academic internal/sessional marksheet.
+IMPORTANT RULES:
+1. Keep every assessment category STRICTLY SEPARATE:
+   - "Sessional Exams" (extract Series Exam 1 and Series Exam 2 as separate entries!)
+   - "Module Test"
+   - "Class Projects"
+   - "Projects"
+   - "Assignments"
+   - "Tutorials"
+   - "Seminars"
+   - "Self Study"
+   - "Internal Marks" (ONLY if an explicit Internal Marks / Total Internal section exists in the document!)
+   - "Lab Evaluation"
+   - "Lab Internal Test"
+2. NEVER treat Sessional Exams as Internal Marks, and NEVER invent or calculate Internal Marks if they are not explicitly printed in the document.
+3. Do NOT guess or invent course credits.
+Return ONLY valid JSON matching this exact schema:
 {
-  "courses": [
+  "entries": [
     {
-      "code": string,
-      "name": string,
-      "internalMark": number | null,
-      "internalMax": number | null,
-      "series1": number | null,
-      "series1Max": number | null,
-      "series2": number | null,
-      "series2Max": number | null,
-      "assignmentMark": number | null,
-      "assignmentMax": number | null,
-      "attendanceMark": number | null,
-      "attendanceMax": number | null
+      "subjectCode": string,
+      "subjectName": string,
+      "semester": number | null,
+      "category": "Sessional Exams" | "Module Test" | "Class Projects" | "Projects" | "Assignments" | "Tutorials" | "Seminars" | "Self Study" | "Internal Marks" | "Lab Evaluation" | "Lab Internal Test" | "Other",
+      "componentName": string,
+      "maximumMarks": number | null,
+      "marksObtained": number | null
     }
   ]
 }`;
@@ -263,11 +366,12 @@ Return ONLY valid JSON matching this exact schema (use null if a field is not vi
 export async function extractInternalMarksheetAction(
   formData: FormData
 ): Promise<
-  | { success: true; rows: ExtractedInternalMarkRow[] }
+  | { success: true; extraction: InternalMarksheetExtraction }
   | { success: false; error: string }
 > {
+  let profileId: string;
   try {
-    await getAuthenticatedProfileId();
+    profileId = await getAuthenticatedProfileId();
   } catch {
     return { success: false, error: "Authentication required." };
   }
@@ -346,35 +450,108 @@ export async function extractInternalMarksheetAction(
     };
   }
 
-  const rawCourses = Array.isArray(parsed.courses) ? parsed.courses : [];
+  // Fetch curriculum credits for exact subject code matching (NEVER invent default credits!)
+  const admin = createAdminClient();
+  const { data: academicProfile } = await admin
+    .from("student_academic_profiles")
+    .select("curriculum_version_id, current_semester")
+    .eq("profile_id", profileId)
+    .eq("is_active", true)
+    .maybeSingle();
+
+  const curriculumCreditMap = new Map<string, { credits: number; title: string }>();
+  if (academicProfile?.curriculum_version_id && academicProfile.current_semester) {
+    const { data: semRow } = await admin
+      .from("semesters")
+      .select("id")
+      .eq("number", academicProfile.current_semester)
+      .maybeSingle();
+
+    if (semRow?.id) {
+      const { data: ccRows } = await admin
+        .from("curriculum_courses")
+        .select("credits, course:courses(code, title)")
+        .eq("curriculum_version_id", academicProfile.curriculum_version_id)
+        .eq("semester_id", semRow.id);
+
+      for (const cc of ccRows ?? []) {
+        const courseObj = Array.isArray(cc.course) ? cc.course[0] : cc.course;
+        if (courseObj?.code) {
+          curriculumCreditMap.set(normalizeCode(courseObj.code), {
+            credits: Number(cc.credits) || 0,
+            title: courseObj.title || courseObj.code,
+          });
+        }
+      }
+    }
+  }
+
+  const rawEntries = Array.isArray(parsed.entries) ? parsed.entries : [];
   const numOrNull = (v: unknown) =>
     typeof v === "number" && Number.isFinite(v) ? v : null;
 
-  const rows: ExtractedInternalMarkRow[] = rawCourses
-    .map((item: unknown): ExtractedInternalMarkRow | null => {
-      if (!item || typeof item !== "object") return null;
-      const o = item as Record<string, unknown>;
-      const code = typeof o.code === "string" ? o.code.trim() : "";
-      const name = typeof o.name === "string" ? o.name.trim() : "";
-      if (!code && !name) return null;
-      return {
-        code: code || "COURSE",
-        name: name || code || "Course",
-        internalMark: numOrNull(o.internalMark),
-        internalMax: numOrNull(o.internalMax),
-        series1: numOrNull(o.series1),
-        series1Max: numOrNull(o.series1Max),
-        series2: numOrNull(o.series2),
-        series2Max: numOrNull(o.series2Max),
-        assignmentMark: numOrNull(o.assignmentMark),
-        assignmentMax: numOrNull(o.assignmentMax),
-        attendanceMark: numOrNull(o.attendanceMark),
-        attendanceMax: numOrNull(o.attendanceMax),
-      };
-    })
-    .filter((x): x is ExtractedInternalMarkRow => x !== null);
+  const subjectMap = new Map<string, ExtractedInternalSubject>();
+  const presentCategoriesSet = new Set<string>();
+  let hasInternalMarks = false;
 
-  return { success: true, rows };
+  for (const item of rawEntries) {
+    if (!item || typeof item !== "object") continue;
+    const o = item as Record<string, unknown>;
+    const subjectCode = typeof o.subjectCode === "string" ? o.subjectCode.trim() : "";
+    const subjectName = typeof o.subjectName === "string" ? o.subjectName.trim() : "";
+    if (!subjectCode && !subjectName) continue;
+
+    const category = normalizeCategory(o.category);
+    const componentName =
+      typeof o.componentName === "string" && o.componentName.trim()
+        ? o.componentName.trim()
+        : category;
+    const componentCode = toComponentCode(category, componentName);
+    const maximumMarks = numOrNull(o.maximumMarks);
+    const marksObtained = numOrNull(o.marksObtained);
+
+    presentCategoriesSet.add(category);
+    if (category === "Internal Marks" && marksObtained != null) {
+      hasInternalMarks = true;
+    }
+
+    const normKey = normalizeCode(subjectCode || subjectName);
+    let subj = subjectMap.get(normKey);
+    if (!subj) {
+      const currMatch = subjectCode
+        ? curriculumCreditMap.get(normalizeCode(subjectCode))
+        : undefined;
+
+      subj = {
+        subjectCode: subjectCode || "UNKNOWN",
+        subjectName: currMatch?.title ?? (subjectName || subjectCode || "Subject"),
+        semester: typeof o.semester === "number" ? o.semester : null,
+        credits: currMatch ? currMatch.credits : 0,
+        creditsConfirmed: Boolean(currMatch && currMatch.credits > 0),
+        creditSource: currMatch && currMatch.credits > 0 ? "curriculum" : "missing",
+        components: [],
+      };
+      subjectMap.set(normKey, subj);
+    }
+
+    subj.components.push({
+      category,
+      componentName,
+      componentCode,
+      maximumMarks,
+      marksObtained,
+      status: marksObtained != null ? "present" : "missing",
+    });
+  }
+
+  return {
+    success: true,
+    extraction: {
+      presentCategories: Array.from(presentCategoriesSet),
+      hasInternalMarks,
+      subjects: Array.from(subjectMap.values()),
+    },
+  };
 }
 
 export async function saveCurrentSemesterBatchAction(input: {

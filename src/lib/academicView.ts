@@ -255,11 +255,25 @@ function deriveRealAcademicData({
         const code = c.course_code ?? "—";
         seenCodes.add(code.toLowerCase());
 
+        const extraComponents = cMarks
+          .filter((m) => m.entry_type === "actual" && m.component_code)
+          .map((m) => ({
+            category: "Other" as const,
+            componentName: m.notes || m.component_code || "Assessment",
+            componentCode: m.component_code!,
+            maximumMarks: m.maximum_marks,
+            marksObtained: m.marks_obtained,
+            status: "present" as const,
+          }));
+
+        const cr = c.credits ?? 0;
         currentSubjects.push({
           id: c.id,
           code,
           name: c.course_title ?? c.course_code ?? "Course",
-          credits: c.credits ?? 0,
+          credits: cr,
+          creditsConfirmed: cr > 0,
+          creditSource: cr > 0 ? "manual" : "missing",
           type: "theory",
           internalMark: internal?.marks_obtained ?? null,
           internalMax: internal?.maximum_marks ?? 50,
@@ -274,6 +288,7 @@ function deriveRealAcademicData({
           expectedExternal: external?.marks_obtained ?? null,
           externalMax: external?.maximum_marks ?? 100,
           externalPassMin: 40,
+          components: extraComponents,
         });
       }
     }
@@ -290,6 +305,8 @@ function deriveRealAcademicData({
         code,
         name: cc.course?.title ?? code,
         credits: cc.credits,
+        creditsConfirmed: cc.credits > 0,
+        creditSource: "curriculum",
         type: subType,
         internalMark: null,
         internalMax: 50,
@@ -304,6 +321,7 @@ function deriveRealAcademicData({
         expectedExternal: null,
         externalMax: 100,
         externalPassMin: 40,
+        components: [],
       });
     }
   }

@@ -16,9 +16,10 @@ import {
   extractInternalMarksheetAction,
   saveCurrentSemesterBatchAction,
   saveCurrentSubjectAction,
-  type ExtractedInternalMarkRow,
+  type ExtractedInternalSubject,
+  type InternalMarksheetExtraction,
 } from "@/lib/actions/academicActions";
-import type { CurrentSubject } from "@/lib/types";
+import type { AssessmentCategory, CurrentSubject } from "@/lib/types";
 
 interface SchemeConfig {
   seriesCount: 1 | 2;
@@ -272,7 +273,7 @@ export default function CurrentSemester({
   const [imFile, setImFile] = useState<File | null>(null);
   const [imExtracting, setImExtracting] = useState(false);
   const [imSaving, setImSaving] = useState(false);
-  const [imMapped, setImMapped] = useState<CurrentSubject[] | null>(null);
+  const [imExtraction, setImExtraction] = useState<InternalMarksheetExtraction | null>(null);
   const [imMsg, setImMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Add new subject form
@@ -388,63 +389,115 @@ export default function CurrentSemester({
       return;
     }
 
-    // Map extracted rows to existing curriculum/current subjects by code or name
+    // Merge with existing currentSubjects (exact subjectCode match) without inventing credits
     const existingByCode = new Map(
-      d.currentSubjects.map((s) => [s.code.trim().toLowerCase(), s])
+      d.currentSubjects.map((s) => [s.code.trim().toUpperCase().replace(/[\s\-_]+/g, ""), s])
     );
-    const mapped: CurrentSubject[] = res.rows.map((r: ExtractedInternalMarkRow) => {
-      const match =
-        existingByCode.get(r.code.trim().toLowerCase()) ??
-        d.currentSubjects.find(
-          (s) => s.name.trim().toLowerCase() === r.name.trim().toLowerCase()
-        );
+
+    const enrichedSubjects: ExtractedInternalSubject[] = res.extraction.subjects.map((sub) => {
+      const norm = sub.subjectCode.trim().toUpperCase().replace(/[\s\-_]+/g, "");
+      const match = existingByCode.get(norm);
+      const credits =
+        sub.creditSource === "curriculum"
+          ? sub.credits
+          : match && match.credits > 0
+          ? match.credits
+          : 0;
+      const creditSource =
+        sub.creditSource === "curriculum"
+          ? "curriculum"
+          : match && match.credits > 0
+          ? match.creditSource ?? "manual"
+          : "missing";
+
       return {
-        id: match?.id,
-        code: match?.code ?? r.code,
-        name: match?.name ?? r.name,
-        credits: match?.credits ?? 3,
-        type: match?.type ?? "theory",
-        internalMark: r.internalMark,
-        internalMax: r.internalMax ?? match?.internalMax ?? scheme.internalMax,
-        series1: r.series1,
-        series1Max: r.series1Max ?? match?.series1Max ?? scheme.seriesMax,
-        series2: r.series2,
-        series2Max: r.series2Max ?? match?.series2Max ?? scheme.seriesMax,
-        assignmentMark: r.assignmentMark,
-        assignmentMax: r.assignmentMax ?? match?.assignmentMax ?? scheme.assignmentMax,
-        attendanceMark: r.attendanceMark,
-        attendanceMax: r.attendanceMax ?? match?.attendanceMax ?? scheme.attendanceMax,
-        expectedExternal: match?.expectedExternal ?? null,
-        externalMax: match?.externalMax ?? scheme.externalMax,
-        externalPassMin: match?.externalPassMin ?? scheme.externalPassMin,
+        ...sub,
+        subjectName: match?.name ?? sub.subjectName,
+        credits,
+        creditsConfirmed: credits > 0,
+        creditSource,
       };
     });
 
-    setImMapped(mapped);
+    setImExtraction({
+      ...res.extraction,
+      subjects: enrichedSubjects,
+    });
     setImMsg({
       ok: true,
-      text: `Extracted ${mapped.length} subject${mapped.length === 1 ? "" : "s"} for Semester ${d.currentSemester}. Review and edit before saving.`,
+      text: `Extracted ${enrichedSubjects.length} subject${enrichedSubjects.length === 1 ? "" : "s"} across ${res.extraction.presentCategories.length} assessment ${res.extraction.presentCategories.length === 1 ? "category" : "categories"}. Review and confirm before saving.`,
     });
   }
 
   async function handleSaveMappedInternals() {
-    if (!isReal || !imMapped || d.currentSemester == null) return;
+    if (!isReal || !imExtraction || d.currentSemester == null) return;
+    const unconfirmed = imExtraction.subjects.filter((s) => !s.credits || s.credits <= 0);
+    if (unconfirmed.length > 0) {
+      setImMsg({
+        ok: false,
+        text: `Please confirm valid credits (> 0) for: ${unconfirmed.map((u) => u.subjectCode).join(", ")}.`,
+      });
+      return;
+    }
+
     setImSaving(true);
     setImMsg(null);
+
+    const existingByCode = new Map(
+      d.currentSubjects.map((s) => [s.code.trim().toUpperCase().replace(/[\s\-_]+/g, ""), s])
+    );
+
+    const subjectsToSave: CurrentSubject[] = imExtraction.subjects.map((sub) => {
+      const norm = sub.subjectCode.trim().toUpperCase().replace(/[\s\-_]+/g, "");
+      const match = existingByCode.get(norm);
+      const findComp = (code: string) =>
+        sub.components.find((c) => c.componentCode === code);
+
+      const s1 = findComp("SERIES_1");
+      const s2 = findComp("SERIES_2");
+      const intComp = findComp("INTERNAL");
+      const assign = findComp("ASSIGNMENT");
+      const att = findComp("ATTENDANCE");
+
+      return {
+        id: match?.id,
+        code: sub.subjectCode,
+        name: sub.subjectName,
+        credits: sub.credits,
+        creditsConfirmed: true,
+        creditSource: sub.creditSource,
+        type: match?.type ?? "theory",
+        internalMark: intComp?.marksObtained ?? match?.internalMark ?? null,
+        internalMax: intComp?.maximumMarks ?? match?.internalMax ?? scheme.internalMax,
+        series1: s1?.marksObtained ?? match?.series1 ?? null,
+        series1Max: s1?.maximumMarks ?? match?.series1Max ?? scheme.seriesMax,
+        series2: s2?.marksObtained ?? match?.series2 ?? null,
+        series2Max: s2?.maximumMarks ?? match?.series2Max ?? scheme.seriesMax,
+        assignmentMark: assign?.marksObtained ?? match?.assignmentMark ?? null,
+        assignmentMax: assign?.maximumMarks ?? match?.assignmentMax ?? scheme.assignmentMax,
+        attendanceMark: att?.marksObtained ?? match?.attendanceMark ?? null,
+        attendanceMax: att?.maximumMarks ?? match?.attendanceMax ?? scheme.attendanceMax,
+        expectedExternal: match?.expectedExternal ?? null,
+        externalMax: match?.externalMax ?? scheme.externalMax,
+        externalPassMin: match?.externalPassMin ?? scheme.externalPassMin,
+        components: sub.components,
+      };
+    });
+
     const res = await saveCurrentSemesterBatchAction({
       semesterNumber: d.currentSemester,
-      subjects: imMapped,
+      subjects: subjectsToSave,
     });
     setImSaving(false);
     if (!res.success) {
       setImMsg({ ok: false, text: res.error ?? "Failed to save mapped marks." });
       return;
     }
-    setImMapped(null);
+    setImExtraction(null);
     setImFile(null);
     setActionMsg({
       ok: true,
-      text: `Saved internal marks for Semester ${d.currentSemester}.`,
+      text: `Saved verified assessment components for Semester ${d.currentSemester}.`,
     });
     d.reload();
   }
@@ -681,72 +734,312 @@ export default function CurrentSemester({
             </div>
           )}
 
-          {imMapped && (
-            <div style={{ marginTop: 14, display: "grid", gap: 12 }}>
+          {imExtraction && (
+            <div style={{ marginTop: 16, display: "grid", gap: 14 }}>
+              {/* Category summary & missing Internal Marks warning */}
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: "var(--mute)" }}>Extracted categories:</span>
+                {imExtraction.presentCategories.map((cat) => (
+                  <span key={cat} style={{ padding: "3px 10px", borderRadius: 99, fontSize: 11, fontWeight: 700, background: "var(--lav)", color: "var(--violet)" }}>
+                    {cat}
+                  </span>
+                ))}
+              </div>
+
+              {!imExtraction.hasInternalMarks && (
+                <div style={{
+                  padding: "10px 14px", borderRadius: 12, fontSize: 12.5, fontWeight: 600,
+                  background: "#fef3c7", color: "#92400e", border: "1px solid rgba(217,119,6,.3)",
+                }}>
+                  Internal Marks were not found in this uploaded file (only {imExtraction.presentCategories.join(", ")} detected).
+                  No Internal Marks were invented — upload your Internal Marks report or add an Internal Marks component manually below.
+                </div>
+              )}
+
+              {/* Grouped Review Table */}
               <div style={{ overflowX: "auto" }}>
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
                   <thead>
                     <tr style={{ textAlign: "left", color: "var(--mute)", borderBottom: "1px solid var(--lav)" }}>
-                      <th style={{ padding: "6px 6px" }}>Code</th>
+                      <th style={{ padding: "6px 6px" }}>Subject Code</th>
                       <th style={{ padding: "6px 6px" }}>Subject</th>
-                      <th style={{ padding: "6px 6px" }}>Cr</th>
-                      <th style={{ padding: "6px 6px" }}>Internal</th>
-                      <th style={{ padding: "6px 6px" }}>Series 1</th>
-                      <th style={{ padding: "6px 6px" }}>Series 2</th>
-                      <th style={{ padding: "6px 6px" }}>Assign.</th>
+                      <th style={{ padding: "6px 6px" }}>Component</th>
+                      <th style={{ padding: "6px 6px" }}>Maximum Marks</th>
+                      <th style={{ padding: "6px 6px" }}>Obtained Marks</th>
+                      <th style={{ padding: "6px 6px" }}>Status</th>
                       <th />
                     </tr>
                   </thead>
                   <tbody>
-                    {imMapped.map((row, idx) => (
-                      <tr key={idx} style={{ borderBottom: "1px solid rgba(230,224,245,.4)" }}>
-                        <td style={{ padding: "6px 4px" }}>
-                          <input className="field" style={{ width: 85, padding: "5px 7px", fontSize: 12 }} value={row.code}
-                            onChange={(e) => setImMapped((prev) => prev ? prev.map((r, i) => i === idx ? { ...r, code: e.target.value } : r) : prev)} />
-                        </td>
-                        <td style={{ padding: "6px 4px" }}>
-                          <input className="field" style={{ minWidth: 150, padding: "5px 7px", fontSize: 12 }} value={row.name}
-                            onChange={(e) => setImMapped((prev) => prev ? prev.map((r, i) => i === idx ? { ...r, name: e.target.value } : r) : prev)} />
-                        </td>
-                        <td style={{ padding: "6px 4px" }}>
-                          <input type="number" step="0.5" className="field" style={{ width: 55, padding: "5px 7px", fontSize: 12 }} value={row.credits}
-                            onChange={(e) => setImMapped((prev) => prev ? prev.map((r, i) => i === idx ? { ...r, credits: Number(e.target.value) || 0 } : r) : prev)} />
-                        </td>
-                        <td style={{ padding: "6px 4px" }}>
-                          <input type="number" className="field" style={{ width: 60, padding: "5px 7px", fontSize: 12 }} value={row.internalMark ?? ""}
-                            onChange={(e) => setImMapped((prev) => prev ? prev.map((r, i) => i === idx ? { ...r, internalMark: e.target.value === "" ? null : Number(e.target.value) } : r) : prev)} />
-                        </td>
-                        <td style={{ padding: "6px 4px" }}>
-                          <input type="number" className="field" style={{ width: 60, padding: "5px 7px", fontSize: 12 }} value={row.series1 ?? ""}
-                            onChange={(e) => setImMapped((prev) => prev ? prev.map((r, i) => i === idx ? { ...r, series1: e.target.value === "" ? null : Number(e.target.value) } : r) : prev)} />
-                        </td>
-                        <td style={{ padding: "6px 4px" }}>
-                          <input type="number" className="field" style={{ width: 60, padding: "5px 7px", fontSize: 12 }} value={row.series2 ?? ""}
-                            onChange={(e) => setImMapped((prev) => prev ? prev.map((r, i) => i === idx ? { ...r, series2: e.target.value === "" ? null : Number(e.target.value) } : r) : prev)} />
-                        </td>
-                        <td style={{ padding: "6px 4px" }}>
-                          <input type="number" className="field" style={{ width: 60, padding: "5px 7px", fontSize: 12 }} value={row.assignmentMark ?? ""}
-                            onChange={(e) => setImMapped((prev) => prev ? prev.map((r, i) => i === idx ? { ...r, assignmentMark: e.target.value === "" ? null : Number(e.target.value) } : r) : prev)} />
-                        </td>
-                        <td style={{ padding: "6px 4px" }}>
-                          <button
-                            type="button"
-                            onClick={() => setImMapped((prev) => prev ? prev.filter((_, i) => i !== idx) : prev)}
-                            style={{ background: "none", border: 0, color: "#c0392b", cursor: "pointer", fontWeight: 700 }}
-                          >
-                            ✕
-                          </button>
-                        </td>
-                      </tr>
+                    {imExtraction.subjects.map((sub, sIdx) => (
+                      <>
+                        {/* Subject Group Header */}
+                        <tr key={`hdr-${sIdx}`} style={{ background: "var(--pearl)", borderTop: "1.5px solid var(--lav)" }}>
+                          <td style={{ padding: "8px 6px" }}>
+                            <input
+                              className="field"
+                              style={{ width: 95, padding: "4px 7px", fontSize: 12, fontWeight: 700 }}
+                              value={sub.subjectCode}
+                              onChange={(e) =>
+                                setImExtraction((prev) =>
+                                  prev
+                                    ? {
+                                        ...prev,
+                                        subjects: prev.subjects.map((s, i) =>
+                                          i === sIdx ? { ...s, subjectCode: e.target.value } : s
+                                        ),
+                                      }
+                                    : prev
+                                )
+                              }
+                            />
+                          </td>
+                          <td style={{ padding: "8px 6px" }}>
+                            <input
+                              className="field"
+                              style={{ minWidth: 170, padding: "4px 7px", fontSize: 12, fontWeight: 700 }}
+                              value={sub.subjectName}
+                              onChange={(e) =>
+                                setImExtraction((prev) =>
+                                  prev
+                                    ? {
+                                        ...prev,
+                                        subjects: prev.subjects.map((s, i) =>
+                                          i === sIdx ? { ...s, subjectName: e.target.value } : s
+                                        ),
+                                      }
+                                    : prev
+                                )
+                              }
+                            />
+                          </td>
+                          <td colSpan={3} style={{ padding: "8px 6px" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                              <span style={{ fontSize: 11, fontWeight: 700, color: "var(--mute)" }}>Credits:</span>
+                              <input
+                                type="number"
+                                step="0.5"
+                                min={0}
+                                className="field"
+                                style={{
+                                  width: 64, padding: "4px 7px", fontSize: 12, fontWeight: 700,
+                                  borderColor: sub.credits > 0 ? "var(--lav)" : "#c0392b",
+                                }}
+                                value={sub.credits || ""}
+                                placeholder="Req"
+                                onChange={(e) =>
+                                  setImExtraction((prev) =>
+                                    prev
+                                      ? {
+                                          ...prev,
+                                          subjects: prev.subjects.map((s, i) =>
+                                            i === sIdx
+                                              ? {
+                                                  ...s,
+                                                  credits: Number(e.target.value) || 0,
+                                                  creditsConfirmed: (Number(e.target.value) || 0) > 0,
+                                                }
+                                              : s
+                                          ),
+                                        }
+                                      : prev
+                                  )
+                                }
+                              />
+                              <span style={{
+                                fontSize: 10.5, fontWeight: 700, padding: "2px 8px", borderRadius: 99,
+                                background: sub.creditSource === "curriculum" ? "#dcefe5" : sub.credits > 0 ? "var(--lav)" : "#fde8e8",
+                                color: sub.creditSource === "curriculum" ? "#3d7a5b" : sub.credits > 0 ? "var(--violet)" : "#c0392b",
+                              }}>
+                                {sub.creditSource === "curriculum"
+                                  ? "From Curriculum"
+                                  : sub.credits > 0
+                                  ? "Manual"
+                                  : "Confirm Credits"}
+                              </span>
+                            </div>
+                          </td>
+                          <td colSpan={2} style={{ padding: "8px 6px", textAlign: "right" }}>
+                            <button
+                              type="button"
+                              className="btn-soft"
+                              style={{ padding: "4px 10px", fontSize: 11 }}
+                              onClick={() =>
+                                setImExtraction((prev) =>
+                                  prev
+                                    ? {
+                                        ...prev,
+                                        subjects: prev.subjects.map((s, i) =>
+                                          i === sIdx
+                                            ? {
+                                                ...s,
+                                                components: [
+                                                  ...s.components,
+                                                  {
+                                                    category: "Internal Marks" as AssessmentCategory,
+                                                    componentName: "Internal Marks",
+                                                    componentCode: "INTERNAL",
+                                                    maximumMarks: scheme.internalMax,
+                                                    marksObtained: null,
+                                                    status: "missing",
+                                                  },
+                                                ],
+                                              }
+                                            : s
+                                        ),
+                                      }
+                                    : prev
+                                )
+                              }
+                            >
+                              + Add Component
+                            </button>
+                          </td>
+                        </tr>
+
+                        {/* Component rows */}
+                        {sub.components.map((comp, cIdx) => (
+                          <tr key={`cmp-${sIdx}-${cIdx}`} style={{ borderBottom: "1px solid rgba(230,224,245,.4)" }}>
+                            <td style={{ padding: "6px 6px", color: "var(--mute)" }}>↳ {comp.category}</td>
+                            <td style={{ padding: "6px 6px", color: "var(--mute)" }}>{sub.subjectName}</td>
+                            <td style={{ padding: "6px 6px" }}>
+                              <input
+                                className="field"
+                                style={{ width: 150, padding: "4px 7px", fontSize: 12 }}
+                                value={comp.componentName}
+                                onChange={(e) =>
+                                  setImExtraction((prev) =>
+                                    prev
+                                      ? {
+                                          ...prev,
+                                          subjects: prev.subjects.map((s, i) =>
+                                            i === sIdx
+                                              ? {
+                                                  ...s,
+                                                  components: s.components.map((c, j) =>
+                                                    j === cIdx ? { ...c, componentName: e.target.value } : c
+                                                  ),
+                                                }
+                                              : s
+                                          ),
+                                        }
+                                      : prev
+                                  )
+                                }
+                              />
+                            </td>
+                            <td style={{ padding: "6px 6px" }}>
+                              <input
+                                type="number"
+                                className="field"
+                                style={{ width: 70, padding: "4px 7px", fontSize: 12 }}
+                                value={comp.maximumMarks ?? ""}
+                                onChange={(e) =>
+                                  setImExtraction((prev) =>
+                                    prev
+                                      ? {
+                                          ...prev,
+                                          subjects: prev.subjects.map((s, i) =>
+                                            i === sIdx
+                                              ? {
+                                                  ...s,
+                                                  components: s.components.map((c, j) =>
+                                                    j === cIdx
+                                                      ? {
+                                                          ...c,
+                                                          maximumMarks: e.target.value === "" ? null : Number(e.target.value),
+                                                        }
+                                                      : c
+                                                  ),
+                                                }
+                                              : s
+                                          ),
+                                        }
+                                      : prev
+                                  )
+                                }
+                              />
+                            </td>
+                            <td style={{ padding: "6px 6px" }}>
+                              <input
+                                type="number"
+                                className="field"
+                                style={{ width: 70, padding: "4px 7px", fontSize: 12 }}
+                                value={comp.marksObtained ?? ""}
+                                onChange={(e) =>
+                                  setImExtraction((prev) =>
+                                    prev
+                                      ? {
+                                          ...prev,
+                                          subjects: prev.subjects.map((s, i) =>
+                                            i === sIdx
+                                              ? {
+                                                  ...s,
+                                                  components: s.components.map((c, j) =>
+                                                    j === cIdx
+                                                      ? {
+                                                          ...c,
+                                                          marksObtained: e.target.value === "" ? null : Number(e.target.value),
+                                                          status: e.target.value === "" ? "missing" : "present",
+                                                        }
+                                                      : c
+                                                  ),
+                                                }
+                                              : s
+                                          ),
+                                        }
+                                      : prev
+                                  )
+                                }
+                              />
+                            </td>
+                            <td style={{ padding: "6px 6px" }}>
+                              <span style={{
+                                padding: "2px 8px", borderRadius: 99, fontSize: 10.5, fontWeight: 700,
+                                background: comp.marksObtained != null ? "#dcefe5" : "#fef3c7",
+                                color: comp.marksObtained != null ? "#3d7a5b" : "#92400e",
+                              }}>
+                                {comp.marksObtained != null ? "Extracted" : "Missing"}
+                              </span>
+                            </td>
+                            <td style={{ padding: "6px 6px" }}>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setImExtraction((prev) =>
+                                    prev
+                                      ? {
+                                          ...prev,
+                                          subjects: prev.subjects.map((s, i) =>
+                                            i === sIdx
+                                              ? {
+                                                  ...s,
+                                                  components: s.components.filter((_, j) => j !== cIdx),
+                                                }
+                                              : s
+                                          ),
+                                        }
+                                      : prev
+                                  )
+                                }
+                                style={{ background: "none", border: 0, color: "#c0392b", cursor: "pointer", fontWeight: 700 }}
+                                aria-label="Remove component"
+                              >
+                                ✕
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </>
                     ))}
                   </tbody>
                 </table>
               </div>
               <div style={{ display: "flex", gap: 10 }}>
                 <button type="button" className="btn" style={{ padding: "9px 18px", fontSize: 13 }} onClick={handleSaveMappedInternals} disabled={imSaving}>
-                  {imSaving ? "Saving…" : `Save Semester ${d.currentSemester} Internal Marks`}
+                  {imSaving ? "Saving…" : `Confirm & Save Semester ${d.currentSemester} Marks`}
                 </button>
-                <button type="button" className="btn-soft" style={{ padding: "9px 16px", fontSize: 13 }} onClick={() => setImMapped(null)}>
+                <button type="button" className="btn-soft" style={{ padding: "9px 16px", fontSize: 13 }} onClick={() => setImExtraction(null)}>
                   Cancel
                 </button>
               </div>
