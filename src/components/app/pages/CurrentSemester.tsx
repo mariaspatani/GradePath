@@ -8,6 +8,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import { useAcademicData } from "@/lib/context/AcademicDataContext";
 import { useAppMode } from "@/lib/context/AppModeContext";
 import {
+  evaluateSubjectPrediction,
   predictSemesterSgpa,
   predictSubjectOutcome,
 } from "@/lib/academicPrediction";
@@ -78,6 +79,7 @@ function SubjectCard({
   };
 
   const pred = predictSubjectOutcome(effectiveSub);
+  const evalInfo = evaluateSubjectPrediction(effectiveSub);
 
   const statCell = (label: string, val: string | number | null, max?: number) => (
     <div style={{ padding: "8px 12px", background: "var(--pearl)", borderRadius: 12, textAlign: "center", minWidth: 74 }}>
@@ -131,8 +133,13 @@ function SubjectCard({
         </div>
         <div style={{ textAlign: "right" }}>
           <div style={{ fontSize: 11, color: "var(--mute)" }}>Est. Grade</div>
-          <div style={{ fontFamily: "var(--font-manrope),sans-serif", fontWeight: 800, fontSize: 18, color: "var(--violet)" }}>
-            {pred ? pred.predictedGrade : "—"}
+          <div style={{
+            fontFamily: "var(--font-manrope),sans-serif",
+            fontWeight: 800,
+            fontSize: pred ? 18 : 12,
+            color: pred ? "var(--violet)" : "#92400e",
+          }}>
+            {pred ? pred.predictedGrade : evalInfo.statusLabel}
           </div>
         </div>
         <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="var(--mute)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
@@ -543,16 +550,18 @@ export default function CurrentSemester({
           </div>
           <div style={{ display: "flex", gap: 18, flexWrap: "wrap" }}>
             <div style={{ textAlign: "center" }}>
-              <div style={{ fontFamily: "var(--font-manrope),sans-serif", fontWeight: 800, fontSize: 24, color: "var(--violet)" }}>
-                {semPred.sgpa != null ? semPred.sgpa.toFixed(2) : "—"}
+              <div style={{ fontFamily: "var(--font-manrope),sans-serif", fontWeight: 800, fontSize: semPred.sgpa != null ? 24 : 14, color: "var(--violet)" }}>
+                {semPred.sgpa != null ? semPred.sgpa.toFixed(2) : "Insufficient data"}
               </div>
-              <div style={{ fontSize: 11, color: "#5a4f78" }}>Est. SGPA</div>
+              <div style={{ fontSize: 11, color: "#5a4f78" }}>
+                Predicted SGPA ({semPred.predictedCount}/{semPred.totalSubjects})
+              </div>
             </div>
             <div style={{ textAlign: "center" }}>
-              <div style={{ fontFamily: "var(--font-manrope),sans-serif", fontWeight: 800, fontSize: 24, color: "#3d7a5b" }}>
-                {projectedCgpa != null ? projectedCgpa.toFixed(2) : "—"}
+              <div style={{ fontFamily: "var(--font-manrope),sans-serif", fontWeight: 800, fontSize: projectedCgpa != null ? 24 : 14, color: "#3d7a5b" }}>
+                {projectedCgpa != null ? projectedCgpa.toFixed(2) : "Pending"}
               </div>
-              <div style={{ fontSize: 11, color: "#5a4f78" }}>Est. CGPA</div>
+              <div style={{ fontSize: 11, color: "#5a4f78" }}>Projected CGPA</div>
             </div>
           </div>
         </div>

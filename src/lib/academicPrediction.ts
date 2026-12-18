@@ -37,6 +37,7 @@ export interface SubjectPrediction {
   credits: number;
   internalObtained: number;
   internalMax: number;
+  internalProvisional: boolean;
   expectedExternal: number;
   externalMax: number;
   externalPassMin: number;
@@ -46,6 +47,93 @@ export interface SubjectPrediction {
   predictedGrade: string;
   predictedGradePoint: number;
   passesExternal: boolean;
+}
+
+export type PredictionStatus =
+  | "predicted"
+  | "pending-internal"
+  | "pending-external"
+  | "insufficient-data";
+
+export interface SubjectEvaluation {
+  code: string;
+  name: string;
+  credits: number;
+  creditsConfirmed: boolean;
+  creditSource: "curriculum" | "manual" | "missing";
+  status: PredictionStatus;
+  statusLabel: string;
+  internalObtained: number | null;
+  internalMax: number;
+  internalProvisional: boolean;
+  expectedExternal: number | null;
+  externalMax: number;
+  externalPassMin: number;
+  totalObtained: number | null;
+  totalMax: number;
+  percentage: number | null;
+  predictedGrade: string | null;
+  predictedGradePoint: number | null;
+  passesExternal: boolean | null;
+}
+
+export function deriveInternalAssessment(sub: CurrentSubject): {
+  obtained: number;
+  max: number;
+  isProvisional: boolean;
+} | null {
+  const internalMax = sub.internalMax ?? 50;
+  if (sub.internalMark != null) {
+    return {
+      obtained: Math.max(0, Math.min(sub.internalMark, internalMax)),
+      max: internalMax,
+      isProvisional: false,
+    };
+  }
+
+  // Gather entered assessment components if explicit Internal Marks are not yet present
+  const parts: Array<{ obtained: number; max: number }> = [];
+  if (sub.series1 != null) {
+    parts.push({ obtained: sub.series1, max: sub.series1Max ?? 30 });
+  }
+  if (sub.series2 != null) {
+    parts.push({ obtained: sub.series2, max: sub.series2Max ?? 30 });
+  }
+  if (sub.assignmentMark != null) {
+    parts.push({ obtained: sub.assignmentMark, max: sub.assignmentMax ?? 10 });
+  }
+  if (sub.attendanceMark != null) {
+    parts.push({ obtained: sub.attendanceMark, max: sub.attendanceMax ?? 10 });
+  }
+  if (Array.isArray(sub.components)) {
+    for (const c of sub.components) {
+      if (c.marksObtained == null) continue;
+      if (
+        c.componentCode === "SERIES_1" ||
+        c.componentCode === "SERIES_2" ||
+        c.componentCode === "ASSIGNMENT" ||
+        c.componentCode === "ATTENDANCE" ||
+        c.componentCode === "INTERNAL"
+      ) {
+        continue;
+      }
+      parts.push({ obtained: c.marksObtained, max: c.maximumMarks ?? 50 });
+    }
+  }
+
+  if (parts.length === 0) return null;
+
+  const rawObtained = parts.reduce((a, p) => a + p.obtained, 0);
+  const rawMax = parts.reduce((a, p) => a + p.max, 0);
+  if (rawMax <= 0) return null;
+
+  // Scale proportionally to configured internalMax and mark provisional
+  const scaled = Number(((rawObtained / rawMax) * internalMax).toFixed(1));
+  return {
+    obtained: Math.max(0, Math.min(scaled, internalMax)),
+    max: internalMax,
+    isProvisional: true,
+  };
 }
 
 export function gradeFromPercentage(
@@ -62,22 +150,58 @@ export function gradeFromPercentage(
   return boundaries[boundaries.length - 1];
 }
 
-export function predictSubjectOutcome(
+export function evaluateSubjectPrediction(
   sub: CurrentSubject,
   boundaries: GradeBoundary[] = DEFAULT_GRADE_BOUNDARIES
-): SubjectPrediction | null {
+): SubjectEvaluation {
   const internalMax = sub.internalMax ?? 50;
   const externalMax = sub.externalMax ?? 100;
   const externalPassMin = sub.externalPassMin ?? Math.round(externalMax * 0.4);
+  const totalMax = internalMax + externalMax;
 
-  if (sub.internalMark == null || sub.expectedExternal == null) {
-    return null;
+  const internal = deriveInternalAssessment(sub);
+  const hasExternal = sub.expectedExternal != null;
+
+  let status: PredictionStatus = "predicted";
+  let statusLabel = "Predicted";
+
+  if (!internal && !hasExternal) {
+    status = "insufficient-data";
+    statusLabel = "Pending marks";
+  } else if (!internal) {
+    status = "pending-internal";
+    statusLabel = "Pending internal marks";
+  } else if (!hasExternal) {
+    status = "pending-external";
+    statusLabel = "Pending expected external";
   }
 
-  const internalObtained = Math.max(0, Math.min(sub.internalMark, internalMax));
+  if (status !== "predicted" || !internal || sub.expectedExternal == null) {
+    return {
+      code: sub.code,
+      name: sub.name,
+      credits: sub.credits,
+      creditsConfirmed: sub.creditsConfirmed ?? sub.credits > 0,
+      creditSource: sub.creditSource ?? (sub.credits > 0 ? "manual" : "missing"),
+      status,
+      statusLabel,
+      internalObtained: internal?.obtained ?? null,
+      internalMax,
+      internalProvisional: internal?.isProvisional ?? false,
+      expectedExternal: sub.expectedExternal,
+      externalMax,
+      externalPassMin,
+      totalObtained: null,
+      totalMax,
+      percentage: null,
+      predictedGrade: null,
+      predictedGradePoint: null,
+      passesExternal: null,
+    };
+  }
+
   const expectedExternal = Math.max(0, Math.min(sub.expectedExternal, externalMax));
-  const totalObtained = internalObtained + expectedExternal;
-  const totalMax = internalMax + externalMax;
+  const totalObtained = Number((internal.obtained + expectedExternal).toFixed(1));
   const percentage = totalMax > 0 ? (totalObtained / totalMax) * 100 : 0;
   const passesExternal = expectedExternal >= externalPassMin;
   const band = gradeFromPercentage(percentage, passesExternal, boundaries);
@@ -86,8 +210,13 @@ export function predictSubjectOutcome(
     code: sub.code,
     name: sub.name,
     credits: sub.credits,
-    internalObtained,
+    creditsConfirmed: sub.creditsConfirmed ?? sub.credits > 0,
+    creditSource: sub.creditSource ?? (sub.credits > 0 ? "manual" : "missing"),
+    status: "predicted",
+    statusLabel: internal.isProvisional ? "Provisional" : "Predicted",
+    internalObtained: internal.obtained,
     internalMax,
+    internalProvisional: internal.isProvisional,
     expectedExternal,
     externalMax,
     externalPassMin,
@@ -100,32 +229,86 @@ export function predictSubjectOutcome(
   };
 }
 
+export function predictSubjectOutcome(
+  sub: CurrentSubject,
+  boundaries: GradeBoundary[] = DEFAULT_GRADE_BOUNDARIES
+): SubjectPrediction | null {
+  const ev = evaluateSubjectPrediction(sub, boundaries);
+  if (
+    ev.status !== "predicted" ||
+    ev.internalObtained == null ||
+    ev.expectedExternal == null ||
+    ev.totalObtained == null ||
+    ev.percentage == null ||
+    ev.predictedGrade == null ||
+    ev.predictedGradePoint == null ||
+    ev.passesExternal == null
+  ) {
+    return null;
+  }
+  return {
+    code: ev.code,
+    name: ev.name,
+    credits: ev.credits,
+    internalObtained: ev.internalObtained,
+    internalMax: ev.internalMax,
+    internalProvisional: ev.internalProvisional,
+    expectedExternal: ev.expectedExternal,
+    externalMax: ev.externalMax,
+    externalPassMin: ev.externalPassMin,
+    totalObtained: ev.totalObtained,
+    totalMax: ev.totalMax,
+    percentage: ev.percentage,
+    predictedGrade: ev.predictedGrade,
+    predictedGradePoint: ev.predictedGradePoint,
+    passesExternal: ev.passesExternal,
+  };
+}
+
 export function predictSemesterSgpa(
   subjects: CurrentSubject[],
   boundaries: GradeBoundary[] = DEFAULT_GRADE_BOUNDARIES
 ): {
   sgpa: number | null;
+  isComplete: boolean;
   totalCredits: number;
+  predictedCredits: number;
   predictedCount: number;
+  totalSubjects: number;
   predictions: SubjectPrediction[];
+  evaluations: SubjectEvaluation[];
 } {
+  const evaluations = subjects.map((s) => evaluateSubjectPrediction(s, boundaries));
   const predictions: SubjectPrediction[] = [];
-  let credits = 0;
+  let totalCredits = 0;
+  let predictedCredits = 0;
   let points = 0;
 
-  for (const s of subjects) {
+  for (let i = 0; i < subjects.length; i++) {
+    const s = subjects[i];
+    totalCredits += s.credits;
     const pred = predictSubjectOutcome(s, boundaries);
     if (!pred) continue;
     predictions.push(pred);
-    credits += s.credits;
+    predictedCredits += s.credits;
     points += s.credits * pred.predictedGradePoint;
   }
 
+  const isComplete =
+    subjects.length > 0 &&
+    predictions.length === subjects.length &&
+    totalCredits > 0 &&
+    subjects.every((s) => s.credits > 0);
+
   return {
-    sgpa: credits > 0 ? points / credits : null,
-    totalCredits: credits,
+    sgpa: isComplete ? points / totalCredits : null,
+    isComplete,
+    totalCredits,
+    predictedCredits,
     predictedCount: predictions.length,
+    totalSubjects: subjects.length,
     predictions,
+    evaluations,
   };
 }
 
