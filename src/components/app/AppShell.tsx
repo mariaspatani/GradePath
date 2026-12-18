@@ -38,8 +38,8 @@ export default function AppShell() {
   const content: Record<AppTab, React.ReactNode> = {
     dash:      <Dashboard onTabChange={setTab} />,
     profile:   <AcademicProfile />,
-    results:   <PreviousResults />,
-    current:   <CurrentSemester />,
+    results:   <PreviousResults onGoProfile={() => setTab("profile")} />,
+    current:   <CurrentSemester onGoProfile={() => setTab("profile")} />,
     sgpa:      <SGPACalculator />,
     plan:      <Planner />,
     scen:      <Scenarios />,

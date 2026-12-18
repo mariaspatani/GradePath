@@ -11,7 +11,11 @@ import { useAcademicData } from "@/lib/context/AcademicDataContext";
 import { useAppMode } from "@/lib/context/AppModeContext";
 import { GRADE_COLORS, fmt } from "@/lib/demoData";
 
-export default function PreviousResults() {
+export default function PreviousResults({
+  onGoProfile,
+}: {
+  onGoProfile?: () => void;
+}) {
   const d = useAcademicData();
   const { mode } = useAppMode();
   const [openSem, setOpenSem] = useState<number | null>(null);
@@ -21,6 +25,32 @@ export default function PreviousResults() {
 
   return (
     <div style={{ display: "grid", gap: 18 }}>
+      {mode === "real" && d.currentSemester == null && (
+        <Card>
+          <EmptyState
+            title="Current semester not set"
+            message="Set your current semester in Academic Profile so GradePath automatically scopes Previous Results to the semesters preceding your current semester."
+            action={
+              onGoProfile ? (
+                <button type="button" className="btn" style={{ padding: "9px 18px", fontSize: 13 }} onClick={onGoProfile}>
+                  Configure Academic Profile →
+                </button>
+              ) : undefined
+            }
+          />
+        </Card>
+      )}
+
+      {d.currentSemester != null && (
+        <div style={{
+          padding: "10px 16px", borderRadius: 14, background: "var(--lav)",
+          color: "var(--violet)", fontSize: 12.5, fontWeight: 600,
+        }}>
+          {d.currentSemester > 1
+            ? `Showing verified results for Semesters 1–${d.currentSemester - 1} (preceding your current Semester ${d.currentSemester}).`
+            : "You are currently in Semester 1 — no preceding semesters yet."}
+        </div>
+      )}
       {/* Summary row */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 14 }}>
         {[

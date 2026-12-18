@@ -13,7 +13,10 @@ import {
 } from "@/lib/academicPrediction";
 import {
   deleteCurrentSubjectAction,
+  extractInternalMarksheetAction,
+  saveCurrentSemesterBatchAction,
   saveCurrentSubjectAction,
+  type ExtractedInternalMarkRow,
 } from "@/lib/actions/academicActions";
 import type { CurrentSubject } from "@/lib/types";
 
@@ -250,7 +253,11 @@ function SubjectCard({
   );
 }
 
-export default function CurrentSemester() {
+export default function CurrentSemester({
+  onGoProfile,
+}: {
+  onGoProfile?: () => void;
+}) {
   const d = useAcademicData();
   const { mode } = useAppMode();
   const isReal = mode === "real";
@@ -260,6 +267,13 @@ export default function CurrentSemester() {
   const [showAdd, setShowAdd] = useState(false);
   const [previewOverrides, setPreviewOverrides] = useState<Record<string, number | null>>({});
   const [actionMsg, setActionMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // Internal marksheet upload & extraction state
+  const [imFile, setImFile] = useState<File | null>(null);
+  const [imExtracting, setImExtracting] = useState(false);
+  const [imSaving, setImSaving] = useState(false);
+  const [imMapped, setImMapped] = useState<CurrentSubject[] | null>(null);
+  const [imMsg, setImMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Add new subject form
   const [newCode, setNewCode] = useState("");
@@ -358,6 +372,104 @@ export default function CurrentSemester() {
     }
     setActionMsg({ ok: true, text: `Removed ${sub.code}.` });
     d.reload();
+  }
+
+  async function handleExtractInternalMarksheet() {
+    if (!isReal || !imFile || d.currentSemester == null) return;
+    setImExtracting(true);
+    setImMsg(null);
+    const fd = new FormData();
+    fd.append("file", imFile);
+    fd.append("semesterNumber", String(d.currentSemester));
+    const res = await extractInternalMarksheetAction(fd);
+    setImExtracting(false);
+    if (!res.success) {
+      setImMsg({ ok: false, text: res.error });
+      return;
+    }
+
+    // Map extracted rows to existing curriculum/current subjects by code or name
+    const existingByCode = new Map(
+      d.currentSubjects.map((s) => [s.code.trim().toLowerCase(), s])
+    );
+    const mapped: CurrentSubject[] = res.rows.map((r: ExtractedInternalMarkRow) => {
+      const match =
+        existingByCode.get(r.code.trim().toLowerCase()) ??
+        d.currentSubjects.find(
+          (s) => s.name.trim().toLowerCase() === r.name.trim().toLowerCase()
+        );
+      return {
+        id: match?.id,
+        code: match?.code ?? r.code,
+        name: match?.name ?? r.name,
+        credits: match?.credits ?? 3,
+        type: match?.type ?? "theory",
+        internalMark: r.internalMark,
+        internalMax: r.internalMax ?? match?.internalMax ?? scheme.internalMax,
+        series1: r.series1,
+        series1Max: r.series1Max ?? match?.series1Max ?? scheme.seriesMax,
+        series2: r.series2,
+        series2Max: r.series2Max ?? match?.series2Max ?? scheme.seriesMax,
+        assignmentMark: r.assignmentMark,
+        assignmentMax: r.assignmentMax ?? match?.assignmentMax ?? scheme.assignmentMax,
+        attendanceMark: r.attendanceMark,
+        attendanceMax: r.attendanceMax ?? match?.attendanceMax ?? scheme.attendanceMax,
+        expectedExternal: match?.expectedExternal ?? null,
+        externalMax: match?.externalMax ?? scheme.externalMax,
+        externalPassMin: match?.externalPassMin ?? scheme.externalPassMin,
+      };
+    });
+
+    setImMapped(mapped);
+    setImMsg({
+      ok: true,
+      text: `Extracted ${mapped.length} subject${mapped.length === 1 ? "" : "s"} for Semester ${d.currentSemester}. Review and edit before saving.`,
+    });
+  }
+
+  async function handleSaveMappedInternals() {
+    if (!isReal || !imMapped || d.currentSemester == null) return;
+    setImSaving(true);
+    setImMsg(null);
+    const res = await saveCurrentSemesterBatchAction({
+      semesterNumber: d.currentSemester,
+      subjects: imMapped,
+    });
+    setImSaving(false);
+    if (!res.success) {
+      setImMsg({ ok: false, text: res.error ?? "Failed to save mapped marks." });
+      return;
+    }
+    setImMapped(null);
+    setImFile(null);
+    setActionMsg({
+      ok: true,
+      text: `Saved internal marks for Semester ${d.currentSemester}.`,
+    });
+    d.reload();
+  }
+
+  if (isReal && d.currentSemester == null) {
+    return (
+      <Card>
+        <EmptyState
+          title="Current semester not configured"
+          message="Set your current semester and academic profile first so GradePath can load the right curriculum subjects, preceding verified results, and SGPA/CGPA predictions."
+          action={
+            onGoProfile ? (
+              <button
+                type="button"
+                className="btn"
+                style={{ padding: "11px 22px", fontSize: 13.5 }}
+                onClick={onGoProfile}
+              >
+                Configure Academic Profile →
+              </button>
+            ) : undefined
+          }
+        />
+      </Card>
+    );
   }
 
   return (
@@ -503,14 +615,14 @@ export default function CurrentSemester() {
 
       <Card>
         <SectionHeader
-          title="Subjects &amp; Internal Marks"
+          title={`Subjects & Internal Marks · Semester ${d.currentSemester ?? ""}`}
           sub="Expand any subject to edit marks or explore expected external scenarios (estimates only)"
           action={mode === "demo" ? <DemoBadge /> : undefined}
         />
         {subjects.length === 0 ? (
           <EmptyState
-            title="No current-semester subjects"
-            message="Click '+ Add Subject' above to add your current semester subjects and internal marks."
+            title={`No subjects added for Semester ${d.currentSemester ?? ""}`}
+            message="Click '+ Add Subject' above or upload an internal marksheet below to populate your current semester subjects."
           />
         ) : (
           <div style={{ display: "grid", gap: 10 }}>
@@ -530,6 +642,118 @@ export default function CurrentSemester() {
           </div>
         )}
       </Card>
+
+      {/* Internal Marksheet Upload & Extraction (Real Mode) */}
+      {isReal && d.currentSemester != null && (
+        <Card topBorderColor="var(--acad-1)">
+          <SectionHeader
+            title={`Upload Internal Marksheet (Semester ${d.currentSemester})`}
+            sub="Upload a PDF or image of your internal/sessional marksheet to extract and map marks to your Semester subjects"
+          />
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+            <input
+              type="file"
+              accept=".pdf,.png,.jpg,.jpeg,.webp"
+              onChange={(e) => {
+                setImFile(e.target.files?.[0] ?? null);
+                setImMsg(null);
+              }}
+              style={{ fontSize: 13 }}
+            />
+            <button
+              type="button"
+              className="btn"
+              style={{ padding: "9px 18px", fontSize: 13, opacity: !imFile || imExtracting ? 0.6 : 1 }}
+              disabled={!imFile || imExtracting}
+              onClick={handleExtractInternalMarksheet}
+            >
+              {imExtracting ? "Extracting…" : "Extract & Map Marks"}
+            </button>
+          </div>
+
+          {imMsg && (
+            <div style={{
+              marginTop: 12, padding: "10px 14px", borderRadius: 12, fontSize: 12.5, fontWeight: 600,
+              background: imMsg.ok ? "#dcefe5" : "#fde8e8",
+              color: imMsg.ok ? "#3d7a5b" : "#c0392b",
+            }}>
+              {imMsg.text}
+            </div>
+          )}
+
+          {imMapped && (
+            <div style={{ marginTop: 14, display: "grid", gap: 12 }}>
+              <div style={{ overflowX: "auto" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+                  <thead>
+                    <tr style={{ textAlign: "left", color: "var(--mute)", borderBottom: "1px solid var(--lav)" }}>
+                      <th style={{ padding: "6px 6px" }}>Code</th>
+                      <th style={{ padding: "6px 6px" }}>Subject</th>
+                      <th style={{ padding: "6px 6px" }}>Cr</th>
+                      <th style={{ padding: "6px 6px" }}>Internal</th>
+                      <th style={{ padding: "6px 6px" }}>Series 1</th>
+                      <th style={{ padding: "6px 6px" }}>Series 2</th>
+                      <th style={{ padding: "6px 6px" }}>Assign.</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {imMapped.map((row, idx) => (
+                      <tr key={idx} style={{ borderBottom: "1px solid rgba(230,224,245,.4)" }}>
+                        <td style={{ padding: "6px 4px" }}>
+                          <input className="field" style={{ width: 85, padding: "5px 7px", fontSize: 12 }} value={row.code}
+                            onChange={(e) => setImMapped((prev) => prev ? prev.map((r, i) => i === idx ? { ...r, code: e.target.value } : r) : prev)} />
+                        </td>
+                        <td style={{ padding: "6px 4px" }}>
+                          <input className="field" style={{ minWidth: 150, padding: "5px 7px", fontSize: 12 }} value={row.name}
+                            onChange={(e) => setImMapped((prev) => prev ? prev.map((r, i) => i === idx ? { ...r, name: e.target.value } : r) : prev)} />
+                        </td>
+                        <td style={{ padding: "6px 4px" }}>
+                          <input type="number" step="0.5" className="field" style={{ width: 55, padding: "5px 7px", fontSize: 12 }} value={row.credits}
+                            onChange={(e) => setImMapped((prev) => prev ? prev.map((r, i) => i === idx ? { ...r, credits: Number(e.target.value) || 0 } : r) : prev)} />
+                        </td>
+                        <td style={{ padding: "6px 4px" }}>
+                          <input type="number" className="field" style={{ width: 60, padding: "5px 7px", fontSize: 12 }} value={row.internalMark ?? ""}
+                            onChange={(e) => setImMapped((prev) => prev ? prev.map((r, i) => i === idx ? { ...r, internalMark: e.target.value === "" ? null : Number(e.target.value) } : r) : prev)} />
+                        </td>
+                        <td style={{ padding: "6px 4px" }}>
+                          <input type="number" className="field" style={{ width: 60, padding: "5px 7px", fontSize: 12 }} value={row.series1 ?? ""}
+                            onChange={(e) => setImMapped((prev) => prev ? prev.map((r, i) => i === idx ? { ...r, series1: e.target.value === "" ? null : Number(e.target.value) } : r) : prev)} />
+                        </td>
+                        <td style={{ padding: "6px 4px" }}>
+                          <input type="number" className="field" style={{ width: 60, padding: "5px 7px", fontSize: 12 }} value={row.series2 ?? ""}
+                            onChange={(e) => setImMapped((prev) => prev ? prev.map((r, i) => i === idx ? { ...r, series2: e.target.value === "" ? null : Number(e.target.value) } : r) : prev)} />
+                        </td>
+                        <td style={{ padding: "6px 4px" }}>
+                          <input type="number" className="field" style={{ width: 60, padding: "5px 7px", fontSize: 12 }} value={row.assignmentMark ?? ""}
+                            onChange={(e) => setImMapped((prev) => prev ? prev.map((r, i) => i === idx ? { ...r, assignmentMark: e.target.value === "" ? null : Number(e.target.value) } : r) : prev)} />
+                        </td>
+                        <td style={{ padding: "6px 4px" }}>
+                          <button
+                            type="button"
+                            onClick={() => setImMapped((prev) => prev ? prev.filter((_, i) => i !== idx) : prev)}
+                            style={{ background: "none", border: 0, color: "#c0392b", cursor: "pointer", fontWeight: 700 }}
+                          >
+                            ✕
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div style={{ display: "flex", gap: 10 }}>
+                <button type="button" className="btn" style={{ padding: "9px 18px", fontSize: 13 }} onClick={handleSaveMappedInternals} disabled={imSaving}>
+                  {imSaving ? "Saving…" : `Save Semester ${d.currentSemester} Internal Marks`}
+                </button>
+                <button type="button" className="btn-soft" style={{ padding: "9px 16px", fontSize: 13 }} onClick={() => setImMapped(null)}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+        </Card>
+      )}
     </div>
   );
 }

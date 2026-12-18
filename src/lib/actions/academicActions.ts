@@ -8,8 +8,10 @@
  */
 
 import { cookies } from "next/headers";
+import { GoogleGenAI } from "@google/genai";
 import { createClient as createUserClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
+import { getAiConfigurationStatus } from "@/lib/ai/provider";
 import type { CurrentSubject } from "@/lib/types";
 
 async function getAuthenticatedProfileId(): Promise<string> {
@@ -207,5 +209,184 @@ export async function deleteCurrentSubjectAction(
     .eq("profile_id", profileId);
 
   if (error) return { success: false, error: error.message };
+  return { success: true };
+}
+
+export interface ExtractedInternalMarkRow {
+  code: string;
+  name: string;
+  internalMark: number | null;
+  internalMax: number | null;
+  series1: number | null;
+  series1Max: number | null;
+  series2: number | null;
+  series2Max: number | null;
+  assignmentMark: number | null;
+  assignmentMax: number | null;
+  attendanceMark: number | null;
+  attendanceMax: number | null;
+}
+
+function getGeminiKeys(): string[] {
+  const keys: string[] = [];
+  if (process.env.GEMINI_API_KEY?.trim()) keys.push(process.env.GEMINI_API_KEY.trim());
+  if (process.env.GEMINI_API_KEYS?.trim()) {
+    for (const k of process.env.GEMINI_API_KEYS.split(",")) {
+      const t = k.trim();
+      if (t && !keys.includes(t)) keys.push(t);
+    }
+  }
+  return keys;
+}
+
+const INTERNAL_MARKSHEET_PROMPT = `Extract internal assessment / sessional marks from this student marksheet.
+Return ONLY valid JSON matching this exact schema (use null if a field is not visible — never invent marks):
+{
+  "courses": [
+    {
+      "code": string,
+      "name": string,
+      "internalMark": number | null,
+      "internalMax": number | null,
+      "series1": number | null,
+      "series1Max": number | null,
+      "series2": number | null,
+      "series2Max": number | null,
+      "assignmentMark": number | null,
+      "assignmentMax": number | null,
+      "attendanceMark": number | null,
+      "attendanceMax": number | null
+    }
+  ]
+}`;
+
+export async function extractInternalMarksheetAction(
+  formData: FormData
+): Promise<
+  | { success: true; rows: ExtractedInternalMarkRow[] }
+  | { success: false; error: string }
+> {
+  try {
+    await getAuthenticatedProfileId();
+  } catch {
+    return { success: false, error: "Authentication required." };
+  }
+
+  const aiStatus = getAiConfigurationStatus();
+  if (!aiStatus.geminiConfigured) {
+    return {
+      success: false,
+      error: "Internal marksheet extraction requires GEMINI_API_KEY on the server.",
+    };
+  }
+
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) {
+    return { success: false, error: "Please select a valid marksheet file." };
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    return { success: false, error: "File exceeds the 10 MB limit." };
+  }
+
+  const allowed = new Set([
+    "application/pdf",
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+  ]);
+  if (file.type && !allowed.has(file.type)) {
+    return {
+      success: false,
+      error: "Only PDF, JPEG, PNG, and WebP files are supported.",
+    };
+  }
+
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const base64Data = buffer.toString("base64");
+  const mimeType = file.type || "application/pdf";
+
+  const keys = getGeminiKeys();
+  let parsed: Record<string, unknown> | null = null;
+  let lastErr: unknown = null;
+
+  for (const apiKey of keys) {
+    try {
+      const ai = new GoogleGenAI({ apiKey });
+      const response = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: [
+          { inlineData: { mimeType, data: base64Data } },
+          { text: INTERNAL_MARKSHEET_PROMPT },
+        ],
+        config: {
+          responseMimeType: "application/json",
+          temperature: 0.1,
+        },
+      });
+      const text = response.text?.trim();
+      if (!text) throw new Error("Empty extraction response.");
+      const cleaned = text
+        .replace(/^```(?:json)?\s*/i, "")
+        .replace(/\s*```$/, "")
+        .trim();
+      parsed = JSON.parse(cleaned) as Record<string, unknown>;
+      break;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+
+  if (!parsed) {
+    return {
+      success: false,
+      error:
+        lastErr instanceof Error
+          ? `Extraction failed (${lastErr.message}). You can enter marks manually.`
+          : "Extraction failed. You can enter marks manually.",
+    };
+  }
+
+  const rawCourses = Array.isArray(parsed.courses) ? parsed.courses : [];
+  const numOrNull = (v: unknown) =>
+    typeof v === "number" && Number.isFinite(v) ? v : null;
+
+  const rows: ExtractedInternalMarkRow[] = rawCourses
+    .map((item: unknown): ExtractedInternalMarkRow | null => {
+      if (!item || typeof item !== "object") return null;
+      const o = item as Record<string, unknown>;
+      const code = typeof o.code === "string" ? o.code.trim() : "";
+      const name = typeof o.name === "string" ? o.name.trim() : "";
+      if (!code && !name) return null;
+      return {
+        code: code || "COURSE",
+        name: name || code || "Course",
+        internalMark: numOrNull(o.internalMark),
+        internalMax: numOrNull(o.internalMax),
+        series1: numOrNull(o.series1),
+        series1Max: numOrNull(o.series1Max),
+        series2: numOrNull(o.series2),
+        series2Max: numOrNull(o.series2Max),
+        assignmentMark: numOrNull(o.assignmentMark),
+        assignmentMax: numOrNull(o.assignmentMax),
+        attendanceMark: numOrNull(o.attendanceMark),
+        attendanceMax: numOrNull(o.attendanceMax),
+      };
+    })
+    .filter((x): x is ExtractedInternalMarkRow => x !== null);
+
+  return { success: true, rows };
+}
+
+export async function saveCurrentSemesterBatchAction(input: {
+  semesterNumber: number;
+  subjects: CurrentSubject[];
+}): Promise<{ success: boolean; error?: string }> {
+  for (const sub of input.subjects) {
+    const res = await saveCurrentSubjectAction({
+      semesterNumber: input.semesterNumber,
+      subject: sub,
+    });
+    if (!res.success) return { success: false, error: res.error };
+  }
   return { success: true };
 }

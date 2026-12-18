@@ -32,6 +32,9 @@ import {
   listSemesterResults,
   listCourseResultsForProfile,
   listCurrentMarksForProfile,
+  listSemesters,
+  listCurriculumCourses,
+  type CurriculumCourseWithMeta,
 } from "@/lib/data";
 import type {
   CourseResult,
@@ -63,6 +66,7 @@ export interface AcademicData {
   regulation: string | null;
   admissionYear: number | null;
   currentSemester: number | null;
+  curriculumVersionId: string | null;
   totalProgrammeCredits: number | null;
   /** Verified semester records, ascending by semester number. */
   semesters: SemesterRecord[];
@@ -103,6 +107,7 @@ export function emptyAcademicData(
     regulation: null,
     admissionYear: null,
     currentSemester: null,
+    curriculumVersionId: null,
     totalProgrammeCredits: null,
     semesters: [],
     subjectRecords: [],
@@ -134,6 +139,7 @@ export function buildDemoAcademicData(): AcademicData {
     regulation: "2019 Scheme",
     admissionYear: 2019,
     currentSemester: 6,
+    curriculumVersionId: null,
     totalProgrammeCredits: 180,
     semesters: SEMESTERS,
     subjectRecords: SUBJECT_RECORDS,
@@ -156,6 +162,7 @@ interface DeriveInput {
   results: SemesterResult[];
   courses: CourseResult[];
   marks: CurrentMark[];
+  curriculumCourses: CurriculumCourseWithMeta[];
 }
 
 /**
@@ -168,7 +175,10 @@ function deriveRealAcademicData({
   results,
   courses,
   marks,
+  curriculumCourses,
 }: DeriveInput): AcademicData {
+  const currentSemester = academic?.current_semester ?? null;
+
   const coursesBySemester = new Map<string, CourseResult[]>();
   for (const c of courses) {
     const list = coursesBySemester.get(c.semester_result_id) ?? [];
@@ -177,8 +187,12 @@ function deriveRealAcademicData({
   }
   const semOf = new Map(results.map((r) => [r.id, r.semester_number]));
 
-  // ── Verified semesters (credit-weighted SGPA) ─────────────────────────────
-  const verified = results.filter((r) => r.result_type === "verified");
+  // ── Verified semesters preceding currentSemester ──────────────────────────
+  const verified = results.filter(
+    (r) =>
+      r.result_type === "verified" &&
+      (currentSemester == null || r.semester_number < currentSemester)
+  );
   const semesters: SemesterRecord[] = [];
   for (const r of verified) {
     const crs = coursesBySemester.get(r.id) ?? [];
@@ -208,7 +222,7 @@ function deriveRealAcademicData({
       type: "theory" as const,
     }));
 
-  // ── Current-semester subjects (projected/draft results + current_marks) ──
+  // ── Current-semester subjects (projected/draft results + curriculum) ──────
   const marksByCourse = new Map<string, CurrentMark[]>();
   for (const m of marks) {
     const arr = marksByCourse.get(m.course_result_id) ?? [];
@@ -216,44 +230,79 @@ function deriveRealAcademicData({
     marksByCourse.set(m.course_result_id, arr);
   }
 
-  const currentSemester = academic?.current_semester ?? null;
   const currentSubjects: CurrentSubject[] = [];
-  for (const r of results) {
-    if (r.result_type === "verified") continue;
-    if (currentSemester != null && r.semester_number !== currentSemester) continue;
-    for (const c of coursesBySemester.get(r.id) ?? []) {
-      const cMarks = marksByCourse.get(c.id) ?? [];
-      const findMark = (code: string, entryType?: "actual" | "expected") =>
-        cMarks.find(
-          (m) =>
-            m.component_code === code &&
-            (!entryType || m.entry_type === entryType)
-        );
-      const internal = findMark("INTERNAL", "actual");
-      const assignment = findMark("ASSIGNMENT", "actual");
-      const series1 = findMark("SERIES_1", "actual");
-      const series2 = findMark("SERIES_2", "actual");
-      const attendance = findMark("ATTENDANCE", "actual");
-      const external = findMark("EXTERNAL", "expected");
+  const seenCodes = new Set<string>();
 
+  if (currentSemester != null) {
+    for (const r of results) {
+      if (r.result_type === "verified") continue;
+      if (r.semester_number !== currentSemester) continue;
+      for (const c of coursesBySemester.get(r.id) ?? []) {
+        const cMarks = marksByCourse.get(c.id) ?? [];
+        const findMark = (code: string, entryType?: "actual" | "expected") =>
+          cMarks.find(
+            (m) =>
+              m.component_code === code &&
+              (!entryType || m.entry_type === entryType)
+          );
+        const internal = findMark("INTERNAL", "actual");
+        const assignment = findMark("ASSIGNMENT", "actual");
+        const series1 = findMark("SERIES_1", "actual");
+        const series2 = findMark("SERIES_2", "actual");
+        const attendance = findMark("ATTENDANCE", "actual");
+        const external = findMark("EXTERNAL", "expected");
+
+        const code = c.course_code ?? "—";
+        seenCodes.add(code.toLowerCase());
+
+        currentSubjects.push({
+          id: c.id,
+          code,
+          name: c.course_title ?? c.course_code ?? "Course",
+          credits: c.credits ?? 0,
+          type: "theory",
+          internalMark: internal?.marks_obtained ?? null,
+          internalMax: internal?.maximum_marks ?? 50,
+          assignmentMark: assignment?.marks_obtained ?? null,
+          assignmentMax: assignment?.maximum_marks ?? 10,
+          series1: series1?.marks_obtained ?? null,
+          series1Max: series1?.maximum_marks ?? 30,
+          series2: series2?.marks_obtained ?? null,
+          series2Max: series2?.maximum_marks ?? 30,
+          attendanceMark: attendance?.marks_obtained ?? null,
+          attendanceMax: attendance?.maximum_marks ?? 10,
+          expectedExternal: external?.marks_obtained ?? null,
+          externalMax: external?.maximum_marks ?? 100,
+          externalPassMin: 40,
+        });
+      }
+    }
+
+    // Merge curriculum courses for currentSemester that aren't yet in course_results
+    for (const cc of curriculumCourses) {
+      const code = cc.course?.code ?? "";
+      if (!code || seenCodes.has(code.toLowerCase())) continue;
+      seenCodes.add(code.toLowerCase());
+      const cat = cc.category_override ?? cc.course?.category ?? "theory";
+      const subType: CurrentSubject["type"] =
+        cat === "lab" ? "lab" : cat === "project" ? "project" : "theory";
       currentSubjects.push({
-        id: c.id,
-        code: c.course_code ?? "—",
-        name: c.course_title ?? c.course_code ?? "Course",
-        credits: c.credits ?? 0,
-        type: "theory",
-        internalMark: internal?.marks_obtained ?? null,
-        internalMax: internal?.maximum_marks ?? 50,
-        assignmentMark: assignment?.marks_obtained ?? null,
-        assignmentMax: assignment?.maximum_marks ?? 10,
-        series1: series1?.marks_obtained ?? null,
-        series1Max: series1?.maximum_marks ?? 30,
-        series2: series2?.marks_obtained ?? null,
-        series2Max: series2?.maximum_marks ?? 30,
-        attendanceMark: attendance?.marks_obtained ?? null,
-        attendanceMax: attendance?.maximum_marks ?? 10,
-        expectedExternal: external?.marks_obtained ?? null,
-        externalMax: external?.maximum_marks ?? 100,
+        code,
+        name: cc.course?.title ?? code,
+        credits: cc.credits,
+        type: subType,
+        internalMark: null,
+        internalMax: 50,
+        assignmentMark: null,
+        assignmentMax: 10,
+        series1: null,
+        series1Max: 30,
+        series2: null,
+        series2Max: 30,
+        attendanceMark: null,
+        attendanceMax: 10,
+        expectedExternal: null,
+        externalMax: 100,
         externalPassMin: 40,
       });
     }
@@ -288,6 +337,7 @@ function deriveRealAcademicData({
     regulation: academic?.regulation_name ?? null,
     admissionYear: academic?.admission_year ?? null,
     currentSemester,
+    curriculumVersionId: academic?.curriculum_version_id ?? null,
     totalProgrammeCredits,
     semesters,
     subjectRecords,
@@ -334,11 +384,27 @@ export async function fetchRealAcademicData(
   const profile = profileRes.error ? null : profileRes.data;
   const academic = academicRes.error ? null : academicRes.data;
 
+  let curriculumCourses: CurriculumCourseWithMeta[] = [];
+  if (academic?.curriculum_version_id && academic.current_semester) {
+    const semListRes = await listSemesters();
+    const semRow = semListRes.data?.find(
+      (s) => s.number === academic.current_semester
+    );
+    if (semRow) {
+      const ccRes = await listCurriculumCourses({
+        curriculumVersionId: academic.curriculum_version_id,
+        semesterId: semRow.id,
+      });
+      if (ccRes.data) curriculumCourses = ccRes.data;
+    }
+  }
+
   return deriveRealAcademicData({
     studentName: profile?.display_name ?? fallbackName,
     academic,
     results: resultsRes.data ?? [],
     courses: coursesRes.data ?? [],
     marks: marksRes.error ? [] : marksRes.data ?? [],
+    curriculumCourses,
   });
 }
