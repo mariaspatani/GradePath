@@ -4,6 +4,8 @@ import { useCallback, useRef, useState } from "react";
 import Card from "@/components/ui/Card";
 import SectionHeader from "@/components/ui/SectionHeader";
 import RingChart from "@/components/ui/RingChart";
+import EmptyState from "@/components/ui/EmptyState";
+import { useAppMode } from "@/lib/context/AppModeContext";
 import { useCareer } from "@/lib/context/CareerContext";
 import { DEMO_RESUME_TEXT } from "@/lib/careerDemoData";
 import {
@@ -14,6 +16,7 @@ import {
   MAX_RESUME_BYTES,
   ResumeExtractError,
   type ExtractedResume,
+  type ResumeFileKind,
 } from "@/lib/resumeExtract";
 import { ENGINE_LABEL } from "@/lib/careerAnalysis";
 
@@ -57,10 +60,12 @@ const nextFrame = () =>
   new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
 export default function ResumeAnalyser() {
-  const { analysis, runAnalysis } = useCareer();
+  const { mode } = useAppMode();
+  const { analysis, runAnalysis, runRealAnalysis } = useCareer();
 
   const [file, setFile] = useState<File | null>(null);
-  const [fileKind, setFileKind] = useState<"pdf" | "txt" | null>(null);
+  const [fileKind, setFileKind] = useState<ResumeFileKind | null>(null);
+  const [targetRole, setTargetRole] = useState("");
   const [stage, setStage] = useState<Stage>("idle");
   const [progress, setProgress] = useState(0);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -108,51 +113,86 @@ export default function ResumeAnalyser() {
     if (!file) return;
     setNotice(null);
     setStage("reading");
-    setProgress(8);
+    setProgress(10);
 
-    let extracted: ExtractedResume;
+    let extracted: ExtractedResume | null = null;
     try {
       extracted = await extractResumeText(file);
     } catch (err) {
-      const message =
-        err instanceof ResumeExtractError
-          ? err.message
-          : "We couldn't read that file. Please try again or use a different file.";
-      setNotice({ tone: "error", text: message });
-      setStage("error");
-      return;
+      if (mode === "demo") {
+        const message =
+          err instanceof ResumeExtractError
+            ? err.message
+            : "We couldn't read that file. Please try again or use a different file.";
+        setNotice({ tone: "error", text: message });
+        setStage("error");
+        return;
+      }
+      // In Real Mode, if client-side extraction fails on a PDF/DOCX, let the
+      // server attempt extraction / Gemini OCR before failing.
+      extracted = null;
     }
 
-    setProgress(62);
+    setProgress(55);
     await nextFrame();
 
-    // Image-only / scanned PDFs have no text layer — guide the user instead of
-    // silently scoring near-zero.
-    if (extracted.likelyScanned && extracted.wordCount < 15) {
+    // In Demo Mode, scanned PDFs cannot be OCR'd client-side
+    if (mode === "demo" && extracted?.likelyScanned && extracted.wordCount < 15) {
       setNotice({ tone: "warning", text: extracted.warning ?? "No readable text found in this PDF." });
       reset();
       return;
     }
 
     setStage("analysing");
-    setProgress(78);
+    setProgress(75);
     await nextFrame();
 
-    runAnalysis(extracted.text, extracted.fileName, { pageCount: extracted.pageCount });
+    if (mode === "demo" && extracted) {
+      runAnalysis(extracted.text, extracted.fileName, { pageCount: extracted.pageCount });
+      setProgress(100);
+      setStage("done");
+      const kindLabel = extracted.kind === "pdf" ? "PDF" : extracted.kind === "docx" ? "DOCX" : "text file";
+      const pages =
+        extracted.pageCount && extracted.pageCount > 1 ? ` across ${extracted.pageCount} pages` : "";
+      setNotice({
+        tone: "success",
+        text: `Analysed ${extracted.fileName} (${kindLabel}${pages}) — ${extracted.wordCount} words of real resume text.`,
+      });
+      if (extracted.warning) {
+        setNotice({ tone: "warning", text: extracted.warning });
+      }
+      return;
+    }
+
+    // Real Mode: upload to private Storage + AI analysis via Gemini / Groq
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("resumeName", file.name);
+    if (extracted && !extracted.likelyScanned && extracted.text) {
+      fd.append("resumeText", extracted.text);
+    }
+    if (extracted?.pageCount) {
+      fd.append("pageCount", String(extracted.pageCount));
+    }
+    if (targetRole.trim()) {
+      fd.append("targetRole", targetRole.trim());
+    }
+
+    const res = await runRealAnalysis(fd);
+    if (!res.success) {
+      setStage("error");
+      setProgress(0);
+      setNotice({ tone: "error", text: res.error });
+      return;
+    }
 
     setProgress(100);
     setStage("done");
-    const kindLabel = extracted.kind === "pdf" ? "PDF" : "text file";
-    const pages =
-      extracted.pageCount && extracted.pageCount > 1 ? ` across ${extracted.pageCount} pages` : "";
+    const engineLabel = res.analysis.engine === "gemini" ? "Gemini AI" : "Groq AI";
     setNotice({
       tone: "success",
-      text: `Analysed ${extracted.fileName} (${kindLabel}${pages}) — ${extracted.wordCount} words of real resume text.`,
+      text: `Analysed & saved ${res.resumeName} via ${engineLabel} (${res.analysis.wordCount} words).`,
     });
-    if (extracted.warning) {
-      // pdf had a text layer but still triggered a soft warning
-      setNotice({ tone: "warning", text: extracted.warning });
-    }
   };
 
   const analysePasted = async () => {
@@ -160,16 +200,41 @@ export default function ResumeAnalyser() {
     if (!text) return;
     setNotice(null);
     setStage("analysing");
-    setProgress(30);
+    setProgress(35);
     await nextFrame();
-    setProgress(80);
-    await nextFrame();
-    runAnalysis(text, "Pasted resume text", { pageCount: null });
+
+    if (mode === "demo") {
+      setProgress(85);
+      await nextFrame();
+      runAnalysis(text, "Pasted resume text", { pageCount: null });
+      setProgress(100);
+      setStage("done");
+      setNotice({
+        tone: "success",
+        text: `Analysed ${text.split(/\s+/).length} words of pasted resume text.`,
+      });
+      return;
+    }
+
+    const fd = new FormData();
+    fd.append("resumeText", text);
+    fd.append("resumeName", "Pasted_Resume.txt");
+    if (targetRole.trim()) {
+      fd.append("targetRole", targetRole.trim());
+    }
+    const res = await runRealAnalysis(fd);
+    if (!res.success) {
+      setStage("error");
+      setProgress(0);
+      setNotice({ tone: "error", text: res.error });
+      return;
+    }
     setProgress(100);
     setStage("done");
+    const engineLabel = res.analysis.engine === "gemini" ? "Gemini AI" : "Groq AI";
     setNotice({
       tone: "success",
-      text: `Analysed ${text.split(/\s+/).length} words of pasted resume text.`,
+      text: `Analysed & saved pasted resume via ${engineLabel} (${res.analysis.wordCount} words).`,
     });
   };
 
@@ -180,16 +245,18 @@ export default function ResumeAnalyser() {
   };
 
   /* ── Results derived from the live analysis ── */
-  const matched = analysis.skills.filter((s) => s.inResume);
-  const presentSections = analysis.sections.filter((s) => s.present);
-  const contacts: { label: string; value: string | null }[] = [
-    { label: "Email", value: analysis.contact.email },
-    { label: "Phone", value: analysis.contact.phone },
-    { label: "LinkedIn", value: analysis.contact.linkedin },
-    { label: "GitHub", value: analysis.contact.github },
-    { label: "Website", value: analysis.contact.website },
-  ];
-  const gColor = gradeColor(analysis.grade);
+  const matched = analysis ? analysis.skills.filter((s) => s.inResume) : [];
+  const presentSections = analysis ? analysis.sections.filter((s) => s.present) : [];
+  const contacts: { label: string; value: string | null }[] = analysis
+    ? [
+        { label: "Email", value: analysis.contact.email },
+        { label: "Phone", value: analysis.contact.phone },
+        { label: "LinkedIn", value: analysis.contact.linkedin },
+        { label: "GitHub", value: analysis.contact.github },
+        { label: "Website", value: analysis.contact.website },
+      ]
+    : [];
+  const gColor = gradeColor(analysis?.grade ?? "Fair");
 
   return (
     <div className="ra-grid">
@@ -198,10 +265,14 @@ export default function ResumeAnalyser() {
         <Card>
           <SectionHeader
             title="Upload your resume"
-            sub="Upload a PDF or plain-text (.txt) file — analysed on your device."
+            sub={
+              mode === "demo"
+                ? "Upload a PDF, DOCX, or plain-text (.txt) file — analysed on your device."
+                : "Upload a PDF, DOCX, or plain-text (.txt) file — stored securely and analysed with AI."
+            }
           />
 
-          {/* Engine honesty badge */}
+          {/* Engine badge */}
           <div
             style={{
               display: "inline-flex",
@@ -216,11 +287,28 @@ export default function ResumeAnalyser() {
               fontWeight: 700,
               marginBottom: 16,
             }}
-            title="This analyser uses deterministic rules — no AI service is connected."
           >
             <span style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--career-1)" }} />
-            {ENGINE_LABEL}
+            {mode === "demo"
+              ? ENGINE_LABEL
+              : "AI-Powered Analysis · Gemini Primary + Groq Fallback"}
           </div>
+
+          {mode === "real" && (
+            <div style={{ marginBottom: 14 }}>
+              <label htmlFor="target-role" style={{ fontSize: 12, fontWeight: 700, color: "var(--mute)", display: "block", marginBottom: 6 }}>
+                Target Role (optional)
+              </label>
+              <input
+                id="target-role"
+                className="field"
+                value={targetRole}
+                onChange={(e) => setTargetRole(e.target.value)}
+                placeholder="e.g. Full-Stack Developer, Data Analyst, Embedded Engineer"
+                disabled={busy}
+              />
+            </div>
+          )}
 
           {/* Dropzone / selected file */}
           {!file ? (
@@ -254,12 +342,12 @@ export default function ResumeAnalyser() {
                 Drop your resume here
               </div>
               <div style={{ fontSize: 12.5, color: "var(--mute)", marginTop: 4 }}>
-                or <span style={{ color: "var(--career-1)", fontWeight: 700 }}>browse</span> — PDF or TXT, up to {formatBytes(MAX_RESUME_BYTES)}
+                or <span style={{ color: "var(--career-1)", fontWeight: 700 }}>browse</span> — PDF, DOCX, or TXT, up to {formatBytes(MAX_RESUME_BYTES)}
               </div>
             </div>
           ) : (
             <div className="ra-chip">
-              <span className="ra-chip-icon">{fileKind === "pdf" ? "PDF" : "TXT"}</span>
+              <span className="ra-chip-icon">{(fileKind ?? "file").toUpperCase()}</span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 700, fontSize: 14, color: "var(--ink)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                   {file.name}
@@ -318,9 +406,11 @@ export default function ResumeAnalyser() {
             <button className="btn-soft" style={{ padding: "12px 20px", fontSize: 13.5 }} onClick={() => setShowPaste((v) => !v)} disabled={busy}>
               {showPaste ? "Hide paste box" : "Paste text instead"}
             </button>
-            <button className="link-btn" style={{ alignSelf: "center" }} onClick={loadSample} disabled={busy}>
-              Load sample resume
-            </button>
+            {mode === "demo" && (
+              <button className="link-btn" style={{ alignSelf: "center" }} onClick={loadSample} disabled={busy}>
+                Load sample resume
+              </button>
+            )}
           </div>
 
           {/* Optional paste fallback (e.g. for scanned PDFs) */}
@@ -352,8 +442,24 @@ export default function ResumeAnalyser() {
 
       {/* ══ Right: results dashboard ═════════════════════════════════════ */}
       <div style={{ display: "grid", gap: 18, alignContent: "start" }}>
+        {!analysis ? (
+          <Card>
+            <EmptyState
+              title="Ready to analyse your resume"
+              message="Upload a PDF, DOCX, or TXT resume on the left (or paste your resume text) to get your AI score, extracted sections, skill gaps, and actionable suggestions."
+            />
+          </Card>
+        ) : (
+          <>
         <Card>
-          <SectionHeader title="Resume score" sub="Based on section completeness and content quality" />
+          <SectionHeader
+            title="Resume score"
+            sub={
+              analysis.engine === "rule-based"
+                ? "Based on section completeness and content quality"
+                : `Analysed by ${analysis.engine === "gemini" ? "Google Gemini" : "Groq"}${analysis.model ? ` (${analysis.model})` : ""}`
+            }
+          />
           <div style={{ display: "flex", gap: 22, alignItems: "center", flexWrap: "wrap" }}>
             <RingChart
               progress={analysis.score / 100}
@@ -610,6 +716,39 @@ export default function ResumeAnalyser() {
             </div>
           )}
         </Card>
+
+        {/* Extracted Education, Experience, Projects, Certifications (AI mode) */}
+        {(Boolean(analysis.education?.length) ||
+          Boolean(analysis.experience?.length) ||
+          Boolean(analysis.projects?.length) ||
+          Boolean(analysis.certifications?.length)) && (
+          <Card>
+            <SectionHeader title="Extracted Resume Details" sub="Education, experience, projects &amp; certifications" />
+            <div style={{ display: "grid", gap: 14 }}>
+              {[
+                { label: "Education", items: analysis.education ?? [] },
+                { label: "Work Experience", items: analysis.experience ?? [] },
+                { label: "Projects", items: analysis.projects ?? [] },
+                { label: "Certifications", items: analysis.certifications ?? [] },
+              ]
+                .filter((g) => g.items.length > 0)
+                .map((g) => (
+                  <div key={g.label}>
+                    <div style={{ fontSize: 11.5, fontWeight: 800, textTransform: "uppercase", letterSpacing: ".06em", color: "var(--career-1)", marginBottom: 6 }}>
+                      {g.label}
+                    </div>
+                    <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 4, fontSize: 13, color: "var(--ink)", lineHeight: 1.55 }}>
+                      {g.items.map((item, idx) => (
+                        <li key={idx}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+            </div>
+          </Card>
+        )}
+          </>
+        )}
       </div>
 
       <style>{`

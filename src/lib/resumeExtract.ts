@@ -18,7 +18,7 @@
  * This module is pure logic — it knows nothing about React or the UI.
  */
 
-export type ResumeFileKind = "pdf" | "txt";
+export type ResumeFileKind = "pdf" | "txt" | "docx";
 
 export interface ExtractedResume {
   fileName: string;
@@ -56,7 +56,8 @@ export class ResumeExtractError extends Error {
 export const MAX_RESUME_BYTES = 5 * 1024 * 1024;
 
 /** Value for the <input type="file"> accept attribute. */
-export const RESUME_ACCEPT = ".pdf,.txt,.md,.markdown,.text,application/pdf,text/plain";
+export const RESUME_ACCEPT =
+  ".pdf,.txt,.md,.markdown,.text,.docx,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 /** Human-readable byte size. */
 export function formatBytes(bytes: number): string {
@@ -68,6 +69,13 @@ export function formatBytes(bytes: number): string {
 function detectKind(file: File): ResumeFileKind | null {
   const name = file.name.toLowerCase();
   if (name.endsWith(".pdf") || file.type === "application/pdf") return "pdf";
+  if (
+    name.endsWith(".docx") ||
+    file.type ===
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  ) {
+    return "docx";
+  }
   if (
     /\.(txt|md|markdown|text)$/.test(name) ||
     file.type === "text/plain" ||
@@ -84,7 +92,7 @@ export function validateResumeFile(file: File): ResumeFileKind {
   if (!kind) {
     throw new ResumeExtractError(
       "unsupported-type",
-      `“${file.name}” isn't a supported format. Please upload a PDF or a plain-text (.txt) resume.`
+      `“${file.name}” isn't a supported format. Please upload a PDF, DOCX, or plain-text (.txt) resume.`
     );
   }
   if (file.size === 0) {
@@ -164,6 +172,11 @@ export async function extractResumeText(file: File): Promise<ExtractedResume> {
       const result = await extractPdfText(file);
       raw = result.text;
       pageCount = result.pageCount;
+    } else if (kind === "docx") {
+      const mammoth = await import("mammoth");
+      const arrayBuffer = await file.arrayBuffer();
+      const result = await mammoth.extractRawText({ arrayBuffer });
+      raw = result.value ?? "";
     } else {
       raw = await file.text();
     }

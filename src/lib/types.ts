@@ -15,15 +15,24 @@ export interface SubjectRecord {
 }
 
 export interface CurrentSubject {
+  id?: string;
   code: string;
   name: string;
   credits: number;
   type: "theory" | "lab" | "project";
   internalMark: number | null;
+  internalMax?: number;
   assignmentMark: number | null;
+  assignmentMax?: number;
   series1: number | null;
+  series1Max?: number;
   series2: number | null;
+  series2Max?: number;
+  attendanceMark?: number | null;
+  attendanceMax?: number;
   expectedExternal: number | null;
+  externalMax?: number;
+  externalPassMin?: number;
 }
 
 export type AppTab =

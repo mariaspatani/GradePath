@@ -23,7 +23,7 @@
 export type SkillCategory = "technical" | "tool" | "soft";
 
 /** Marketed engine type — kept explicit so the UI can label it truthfully. */
-export type EngineKind = "rule-based";
+export type EngineKind = "gemini" | "groq" | "rule-based";
 
 export const ENGINE_LABEL = "Rule-based analysis (no AI service connected)";
 
@@ -75,6 +75,8 @@ export interface AnalysisResult {
   /** Qualitative band for the score. */
   grade: string;
   engine: EngineKind;
+  model?: string | null;
+  targetRole?: string | null;
   sections: ResumeSection[];
   skills: SkillItem[];
   suggestions: Suggestion[];
@@ -85,6 +87,13 @@ export interface AnalysisResult {
   contact: ContactInfo;
   summary: { present: boolean; text: string | null; wordCount: number };
   stats: ResumeStats;
+  /** AI-extracted structured sections (populated in AI Real Mode). */
+  education?: string[];
+  experience?: string[];
+  projects?: string[];
+  certifications?: string[];
+  missingSkills?: string[];
+  readinessSummary?: string | null;
   /** Kept for existing consumers. */
   wordCount: number;
   generatedAt: string;

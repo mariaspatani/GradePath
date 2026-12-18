@@ -14,6 +14,7 @@
 import { useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useAppMode } from "@/lib/context/AppModeContext";
+import { clearIntendedPath, saveIntendedPath } from "@/lib/navigation";
 
 export default function RequireAuth({
   next,
@@ -28,7 +29,10 @@ export default function RequireAuth({
 
   useEffect(() => {
     if (!authLoading && !user) {
+      saveIntendedPath(next);
       router.replace(`/login?next=${encodeURIComponent(next)}`);
+    } else if (!authLoading && user) {
+      clearIntendedPath();
     }
   }, [authLoading, user, router, next]);
 

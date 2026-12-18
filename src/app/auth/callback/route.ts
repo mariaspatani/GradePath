@@ -18,11 +18,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/utils/supabase/server";
+import { SAFE_DEFAULT_PATH, validateReturnPath } from "@/lib/navigation";
 
-/** Only allow same-site, path-relative redirects (prevents open redirects). */
+/** Only allow same-site, validated GradePath routes (prevents open redirects). */
 function safePath(raw: string | null): string {
-  if (raw && raw.startsWith("/") && !raw.startsWith("//")) return raw;
-  return "/modules";
+  return validateReturnPath(raw) ?? SAFE_DEFAULT_PATH;
 }
 
 export async function GET(request: NextRequest) {

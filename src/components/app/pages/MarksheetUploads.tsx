@@ -34,8 +34,15 @@ import SectionHeader from "@/components/ui/SectionHeader";
 import DemoBadge from "@/components/ui/DemoBadge";
 import { createClient } from "@/utils/supabase/client";
 import { uploadMarksheet, cancelUpload } from "@/lib/actions/uploadActions";
+import {
+  extractMarksheetAction,
+  confirmMarksheetResultsAction,
+  type ExtractedMarksheetCourse,
+  type ExtractedMarksheetData,
+} from "@/lib/actions/marksheetActions";
 import { useAppMode } from "@/lib/context/AppModeContext";
-import type { Upload, UploadStatus } from "@/lib/database.types";
+import { useAcademicData } from "@/lib/context/AcademicDataContext";
+import type { ResultStatus, Upload, UploadStatus } from "@/lib/database.types";
 
 // ─── Upload rules (mirror the server-side validation) ─────────────────────────
 
@@ -70,11 +77,11 @@ const STATUS_STYLE: Record<UploadStatus, React.CSSProperties> = {
 
 // Plain-language explanation of what each status means to the student.
 const STATUS_NOTE: Partial<Record<UploadStatus, string>> = {
-  pending:      "Stored securely. Result extraction (OCR) is not configured yet.",
+  pending:      "Stored securely. Click Extract Results to read subjects and grades, then review before saving.",
   processing:   "Extraction is in progress. Check back shortly.",
-  needs_review: "Some values could not be read automatically — please review.",
+  needs_review: "Results extracted — please review and edit any fields before saving.",
   verified:     "Confirmed and saved to your academic records.",
-  failed:       "The upload could not be completed. Please try again.",
+  failed:       "Extraction or upload failed. You can retry or enter results manually below.",
   archived:     "This upload was cancelled — the file has been removed.",
 };
 
@@ -165,6 +172,7 @@ const DEMO_UPLOADS: Upload[] = [
 
 export default function MarksheetUploads() {
   const { mode } = useAppMode();
+  const d = useAcademicData();
   const isDemo = mode === "demo";
 
   // ── State ──────────────────────────────────────────────────────────────────
@@ -180,6 +188,15 @@ export default function MarksheetUploads() {
   const [uploadMsg, setUploadMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [cancelMsg, setCancelMsg] = useState<Record<string, { ok: boolean; text: string }>>({});
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+
+  // Extraction & Review state
+  const [extractingId, setExtractingId] = useState<string | null>(null);
+  const [reviewUploadId, setReviewUploadId] = useState<string | null>(null);
+  const [reviewSem, setReviewSem] = useState<number>(1);
+  const [reviewSgpa, setReviewSgpa] = useState<string>("");
+  const [reviewCourses, setReviewCourses] = useState<ExtractedMarksheetCourse[]>([]);
+  const [confirming, setConfirming] = useState(false);
+  const [reviewMsg, setReviewMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -336,6 +353,71 @@ export default function MarksheetUploads() {
       text: "Select the marksheet file again to retry — the previous attempt wasn't stored.",
     });
     if (fileInputRef.current) fileInputRef.current.click();
+  }
+
+  function openReview(upload: Upload, data: ExtractedMarksheetData) {
+    setReviewUploadId(upload.id);
+    setReviewSem(data.semesterNumber ?? upload.semester_number ?? 1);
+    setReviewSgpa(data.sgpa != null ? String(data.sgpa) : "");
+    setReviewCourses(
+      data.courses.length > 0
+        ? data.courses
+        : [
+            {
+              code: "",
+              name: "",
+              credits: 3,
+              internalMarks: null,
+              externalMarks: null,
+              totalMarks: null,
+              grade: "A",
+              gradePoint: 8,
+              resultStatus: "pass",
+            },
+          ]
+    );
+    setReviewMsg(null);
+  }
+
+  async function handleExtract(u: Upload) {
+    if (isDemo) return;
+    setExtractingId(u.id);
+    setCancelMsg((prev) => {
+      const copy = { ...prev };
+      delete copy[u.id];
+      return copy;
+    });
+    const res = await extractMarksheetAction(u.id);
+    setExtractingId(null);
+    await fetchUploads();
+    if (!res.success) {
+      setCancelMsg((prev) => ({ ...prev, [u.id]: { ok: false, text: res.error } }));
+      return;
+    }
+    openReview(u, res.extracted);
+  }
+
+  async function handleConfirmReview() {
+    if (!reviewUploadId || isDemo) return;
+    setConfirming(true);
+    setReviewMsg(null);
+    const cleaned = reviewCourses.filter((c) => c.code.trim() || c.name.trim());
+    const sgpaVal = reviewSgpa.trim() ? Number(reviewSgpa) : null;
+    const res = await confirmMarksheetResultsAction({
+      uploadId: reviewUploadId,
+      semesterNumber: reviewSem,
+      sgpa: sgpaVal !== null && Number.isFinite(sgpaVal) ? sgpaVal : null,
+      courses: cleaned,
+    });
+    setConfirming(false);
+    if (!res.success) {
+      setReviewMsg({ ok: false, text: res.error });
+      return;
+    }
+    setReviewMsg({ ok: true, text: `Semester ${reviewSem} verified results saved!` });
+    setReviewUploadId(null);
+    await fetchUploads();
+    d.reload();
   }
 
   const uploadDisabled = uploading || !file || isDemo;
@@ -630,6 +712,37 @@ export default function MarksheetUploads() {
 
                 <StatusBadge status={u.status} />
 
+                {/* Extract / Review — real mode only */}
+                {!isDemo && (u.status === "pending" || u.status === "needs_review" || u.status === "failed") && (
+                  <>
+                    {u.status === "needs_review" && u.ocr_output && (
+                      <button
+                        onClick={() => openReview(u, u.ocr_output as unknown as ExtractedMarksheetData)}
+                        style={{
+                          padding: "5px 12px", borderRadius: 10,
+                          background: "rgba(79,70,229,.12)", color: "var(--acad-1)",
+                          border: "1px solid rgba(79,70,229,.25)", fontSize: 12, fontWeight: 700,
+                          cursor: "pointer",
+                        }}
+                      >
+                        Review &amp; Save
+                      </button>
+                    )}
+                    <button
+                      onClick={() => handleExtract(u)}
+                      disabled={extractingId === u.id}
+                      style={{
+                        padding: "5px 12px", borderRadius: 10,
+                        background: "linear-gradient(135deg,var(--acad-1),var(--acad-2))", color: "#fff",
+                        border: 0, fontSize: 12, fontWeight: 600,
+                        cursor: extractingId === u.id ? "not-allowed" : "pointer",
+                      }}
+                    >
+                      {extractingId === u.id ? "Extracting…" : u.status === "needs_review" ? "Re-extract" : "Extract Results"}
+                    </button>
+                  </>
+                )}
+
                 {/* Cancel — only for pending, real mode only */}
                 {u.status === "pending" && !isDemo && (
                   <button
@@ -675,6 +788,182 @@ export default function MarksheetUploads() {
                     background: "#fde8e8", borderRadius: 8, padding: "4px 10px",
                   }}>
                     {u.error_message}
+                  </div>
+                )}
+
+                {/* Editable Review & Confirm panel */}
+                {reviewUploadId === u.id && (
+                  <div style={{
+                    width: "100%", marginTop: 10, padding: 16, borderRadius: 16,
+                    background: "#fff", border: "1.5px solid var(--lav)", display: "grid", gap: 12,
+                  }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                      <div>
+                        <div style={{ fontWeight: 800, fontSize: 14, color: "var(--ink)" }}>
+                          Review Extracted Results (Unverified Draft)
+                        </div>
+                        <div style={{ fontSize: 12, color: "var(--mute)" }}>
+                          Verify or correct every subject, credit, mark, and grade before saving.
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-soft"
+                        style={{ padding: "5px 12px", fontSize: 12 }}
+                        onClick={() => setReviewUploadId(null)}
+                      >
+                        Close
+                      </button>
+                    </div>
+
+                    <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+                      <div>
+                        <label style={{ fontSize: 11, fontWeight: 700, color: "var(--mute)", display: "block", marginBottom: 4 }}>Semester</label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={20}
+                          className="field"
+                          style={{ width: 90, padding: "6px 10px" }}
+                          value={reviewSem}
+                          onChange={(e) => setReviewSem(Number(e.target.value) || 1)}
+                        />
+                      </div>
+                      <div>
+                        <label style={{ fontSize: 11, fontWeight: 700, color: "var(--mute)", display: "block", marginBottom: 4 }}>SGPA (optional)</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min={0}
+                          max={10}
+                          className="field"
+                          style={{ width: 110, padding: "6px 10px" }}
+                          value={reviewSgpa}
+                          onChange={(e) => setReviewSgpa(e.target.value)}
+                          placeholder="Auto"
+                        />
+                      </div>
+                    </div>
+
+                    <div style={{ overflowX: "auto" }}>
+                      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+                        <thead>
+                          <tr style={{ textAlign: "left", color: "var(--mute)", borderBottom: "1px solid var(--lav)" }}>
+                            <th style={{ padding: "6px 6px" }}>Code</th>
+                            <th style={{ padding: "6px 6px" }}>Subject Name</th>
+                            <th style={{ padding: "6px 6px" }}>Cr</th>
+                            <th style={{ padding: "6px 6px" }}>Int</th>
+                            <th style={{ padding: "6px 6px" }}>Ext</th>
+                            <th style={{ padding: "6px 6px" }}>Total</th>
+                            <th style={{ padding: "6px 6px" }}>Grade</th>
+                            <th style={{ padding: "6px 6px" }}>GP</th>
+                            <th style={{ padding: "6px 6px" }}>Status</th>
+                            <th />
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {reviewCourses.map((c, idx) => (
+                            <tr key={idx} style={{ borderBottom: "1px solid rgba(230,224,245,.4)" }}>
+                              <td style={{ padding: "6px 4px" }}>
+                                <input className="field" style={{ width: 85, padding: "5px 7px", fontSize: 12 }} value={c.code}
+                                  onChange={(e) => setReviewCourses((prev) => prev.map((r, i) => i === idx ? { ...r, code: e.target.value } : r))} />
+                              </td>
+                              <td style={{ padding: "6px 4px" }}>
+                                <input className="field" style={{ minWidth: 160, padding: "5px 7px", fontSize: 12 }} value={c.name}
+                                  onChange={(e) => setReviewCourses((prev) => prev.map((r, i) => i === idx ? { ...r, name: e.target.value } : r))} />
+                              </td>
+                              <td style={{ padding: "6px 4px" }}>
+                                <input type="number" step="0.5" className="field" style={{ width: 55, padding: "5px 7px", fontSize: 12 }} value={c.credits}
+                                  onChange={(e) => setReviewCourses((prev) => prev.map((r, i) => i === idx ? { ...r, credits: Number(e.target.value) || 0 } : r))} />
+                              </td>
+                              <td style={{ padding: "6px 4px" }}>
+                                <input type="number" className="field" style={{ width: 55, padding: "5px 7px", fontSize: 12 }} value={c.internalMarks ?? ""}
+                                  onChange={(e) => setReviewCourses((prev) => prev.map((r, i) => i === idx ? { ...r, internalMarks: e.target.value === "" ? null : Number(e.target.value) } : r))} />
+                              </td>
+                              <td style={{ padding: "6px 4px" }}>
+                                <input type="number" className="field" style={{ width: 55, padding: "5px 7px", fontSize: 12 }} value={c.externalMarks ?? ""}
+                                  onChange={(e) => setReviewCourses((prev) => prev.map((r, i) => i === idx ? { ...r, externalMarks: e.target.value === "" ? null : Number(e.target.value) } : r))} />
+                              </td>
+                              <td style={{ padding: "6px 4px" }}>
+                                <input type="number" className="field" style={{ width: 60, padding: "5px 7px", fontSize: 12 }} value={c.totalMarks ?? ""}
+                                  onChange={(e) => setReviewCourses((prev) => prev.map((r, i) => i === idx ? { ...r, totalMarks: e.target.value === "" ? null : Number(e.target.value) } : r))} />
+                              </td>
+                              <td style={{ padding: "6px 4px" }}>
+                                <input className="field" style={{ width: 55, padding: "5px 7px", fontSize: 12 }} value={c.grade}
+                                  onChange={(e) => setReviewCourses((prev) => prev.map((r, i) => i === idx ? { ...r, grade: e.target.value } : r))} />
+                              </td>
+                              <td style={{ padding: "6px 4px" }}>
+                                <input type="number" step="0.5" className="field" style={{ width: 55, padding: "5px 7px", fontSize: 12 }} value={c.gradePoint ?? ""}
+                                  onChange={(e) => setReviewCourses((prev) => prev.map((r, i) => i === idx ? { ...r, gradePoint: e.target.value === "" ? null : Number(e.target.value) } : r))} />
+                              </td>
+                              <td style={{ padding: "6px 4px" }}>
+                                <select className="field" style={{ width: 82, padding: "5px 6px", fontSize: 12 }} value={c.resultStatus}
+                                  onChange={(e) => setReviewCourses((prev) => prev.map((r, i) => i === idx ? { ...r, resultStatus: e.target.value as ResultStatus } : r))}>
+                                  <option value="pass">pass</option>
+                                  <option value="fail">fail</option>
+                                  <option value="absent">absent</option>
+                                </select>
+                              </td>
+                              <td style={{ padding: "6px 4px" }}>
+                                <button
+                                  type="button"
+                                  onClick={() => setReviewCourses((prev) => prev.filter((_, i) => i !== idx))}
+                                  style={{ background: "none", border: 0, color: "#c0392b", cursor: "pointer", fontWeight: 700 }}
+                                  aria-label="Remove subject"
+                                >
+                                  ✕
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {reviewMsg && (
+                      <div style={{
+                        padding: "8px 12px", borderRadius: 10, fontSize: 12.5, fontWeight: 600,
+                        background: reviewMsg.ok ? "#dcefe5" : "#fde8e8",
+                        color: reviewMsg.ok ? "#3d7a5b" : "#c0392b",
+                      }}>
+                        {reviewMsg.text}
+                      </div>
+                    )}
+
+                    <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                      <button
+                        type="button"
+                        className="btn-soft"
+                        style={{ padding: "8px 14px", fontSize: 12 }}
+                        onClick={() =>
+                          setReviewCourses((prev) => [
+                            ...prev,
+                            {
+                              code: "",
+                              name: "",
+                              credits: 3,
+                              internalMarks: null,
+                              externalMarks: null,
+                              totalMarks: null,
+                              grade: "A",
+                              gradePoint: 8,
+                              resultStatus: "pass",
+                            },
+                          ])
+                        }
+                      >
+                        + Add Subject
+                      </button>
+                      <button
+                        type="button"
+                        className="btn"
+                        style={{ padding: "9px 18px", fontSize: 13 }}
+                        onClick={handleConfirmReview}
+                        disabled={confirming}
+                      >
+                        {confirming ? "Saving…" : "Confirm & Save Verified Results"}
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>

@@ -21,6 +21,13 @@ export interface AcademicProfileInput {
   curriculum_version_id: string | null;
   admission_year: number;
   current_semester: number;
+  university_name?: string | null;
+  college_name?: string | null;
+  programme_name?: string | null;
+  department_name?: string | null;
+  regulation_name?: string | null;
+  total_credits?: number | null;
+  target_cgpa?: number | null;
 }
 
 // ─── profiles ─────────────────────────────────────────────────────────────────
@@ -146,6 +153,13 @@ export async function createAcademicProfile(
       curriculum_version_id: input.curriculum_version_id,
       admission_year: input.admission_year,
       current_semester: input.current_semester,
+      university_name: input.university_name ?? null,
+      college_name: input.college_name ?? null,
+      programme_name: input.programme_name ?? null,
+      department_name: input.department_name ?? null,
+      regulation_name: input.regulation_name ?? null,
+      total_credits: input.total_credits ?? null,
+      target_cgpa: input.target_cgpa ?? null,
       is_active: true,
     })
     .select("*")

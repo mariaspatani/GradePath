@@ -11,6 +11,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Logo from "@/components/ui/Logo";
+import { clearIntendedPath, saveIntendedPath } from "@/lib/navigation";
 
 /* Hydration-safe "is client" flag — see LandingPage. */
 const subscribeNoop = () => () => {};
@@ -135,14 +136,20 @@ function ModuleCard({ m }: { m: ModuleDef }) {
           <button
             className={m.buttonClass}
             style={{ justifyContent: "center", padding: "13px 0", fontSize: 14 }}
-            onClick={() => router.push(m.demoHref)}
+            onClick={() => {
+              clearIntendedPath();
+              router.push(m.demoHref);
+            }}
           >
             Try Demo
           </button>
           <button
             className="btn-soft"
             style={{ justifyContent: "center", padding: "13px 0", fontSize: 14 }}
-            onClick={() => router.push(m.realHref)}
+            onClick={() => {
+              saveIntendedPath(m.realHref);
+              router.push(m.realHref);
+            }}
           >
             Use Real Data
           </button>

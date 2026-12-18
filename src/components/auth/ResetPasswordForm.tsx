@@ -9,14 +9,16 @@
  */
 
 import { useEffect, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { AuthError } from "@supabase/supabase-js";
 import { createClient } from "@/utils/supabase/client";
 import { describeAuthError } from "@/lib/authMessages";
+import { resolveReturnPath } from "@/lib/navigation";
 import Card from "@/components/ui/Card";
 
 export default function ResetPasswordForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [status, setStatus] = useState<"checking" | "ready" | "no-session">("checking");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -60,9 +62,10 @@ export default function ResetPasswordForm() {
         setMsg({ ok: false, text: describeAuthError(error, "reset") });
         return;
       }
-      setMsg({ ok: true, text: "Password updated. Taking you to your modules…" });
+      const target = resolveReturnPath(searchParams.get("next"));
+      setMsg({ ok: true, text: "Password updated. Redirecting…" });
       setTimeout(() => {
-        router.replace("/modules");
+        router.replace(target);
         router.refresh();
       }, 1200);
     } catch (err) {

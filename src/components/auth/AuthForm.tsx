@@ -22,6 +22,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import type { AuthError } from "@supabase/supabase-js";
 import { createClient } from "@/utils/supabase/client";
 import { authConfigIssue, describeAuthError } from "@/lib/authMessages";
+import {
+  clearIntendedPath,
+  describeDestination,
+  resolveReturnPath,
+  SAFE_DEFAULT_PATH,
+} from "@/lib/navigation";
 import Logo from "@/components/ui/Logo";
 
 export type AuthView = "signin" | "signup" | "forgot";
@@ -37,8 +43,6 @@ const SUBS: Record<AuthView, string> = {
   signup: "One account for both Academic and Career intelligence.",
   forgot: "We'll email you a secure link to choose a new password.",
 };
-
-const SAFE_DEFAULT = "/modules";
 
 interface Msg {
   ok: boolean;
@@ -60,12 +64,13 @@ export default function AuthForm({ view }: { view: AuthView }) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // Read ?next= (open-redirect safe) so post-login redirects land on the module
-  // + mode originally chosen. Derived during render rather than in an effect.
+  // Read ?next= (open-redirect safe) or fall back to persisted intended module
+  // so post-login redirects land on the module + mode originally chosen.
   const next = useMemo(() => {
-    const raw = searchParams.get("next");
-    return raw && raw.startsWith("/") && !raw.startsWith("//") ? raw : SAFE_DEFAULT;
+    return resolveReturnPath(searchParams.get("next"));
   }, [searchParams]);
+
+  const destInfo = useMemo(() => describeDestination(next), [next]);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -99,12 +104,12 @@ export default function AuthForm({ view }: { view: AuthView }) {
 
   function emailRedirectTarget(): string {
     const origin = window.location.origin;
-    const q = next !== SAFE_DEFAULT ? `?next=${encodeURIComponent(next)}` : "";
+    const q = next !== SAFE_DEFAULT_PATH ? `?next=${encodeURIComponent(next)}` : "";
     return `${origin}/auth/callback${q}`;
   }
 
   function go(to: AuthView) {
-    const q = next !== SAFE_DEFAULT ? `?next=${encodeURIComponent(next)}` : "";
+    const q = next !== SAFE_DEFAULT_PATH ? `?next=${encodeURIComponent(next)}` : "";
     const path = to === "signin" ? "/login" : to === "signup" ? "/signup" : "/forgot-password";
     router.push(`${path}${q}`);
     setMsg(null);
@@ -179,8 +184,12 @@ export default function AuthForm({ view }: { view: AuthView }) {
     setBusy(true);
     try {
       const supabase = createClient();
+      const resetNext =
+        next !== SAFE_DEFAULT_PATH
+          ? `/reset-password?next=${encodeURIComponent(next)}`
+          : "/reset-password";
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
+        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(resetNext)}`,
       });
       if (error) {
         setMsg({ ok: false, text: describeAuthError(error, "forgot") });
@@ -280,6 +289,19 @@ export default function AuthForm({ view }: { view: AuthView }) {
         {/* ── Form panel ── */}
         <section className="auth-panel">
           <div style={{ marginBottom: 24 }}>
+            {destInfo.module && (
+              <div style={{
+                display: "inline-flex", alignItems: "center", gap: 6,
+                padding: "4px 12px", borderRadius: 99, marginBottom: 10,
+                fontSize: 11, fontWeight: 700,
+                background: destInfo.module === "career" ? "rgba(13,148,136,.12)" : "rgba(79,70,229,.12)",
+                color: destInfo.module === "career" ? "var(--career-1)" : "var(--acad-1)",
+                border: `1px solid ${destInfo.module === "career" ? "rgba(13,148,136,.25)" : "rgba(79,70,229,.25)"}`,
+              }}>
+                <span>{destInfo.module === "career" ? "💼" : "🎓"}</span>
+                {destInfo.label}
+              </div>
+            )}
             <h1 style={{ fontFamily: "var(--font-display),sans-serif", fontWeight: 800, fontSize: 26, color: "var(--ink)", letterSpacing: "-.03em" }}>
               {TITLES[view]}
             </h1>
@@ -412,10 +434,13 @@ export default function AuthForm({ view }: { view: AuthView }) {
 
           <div style={{ marginTop: 26, paddingTop: 20, borderTop: "1px solid rgba(230,224,245,.7)", textAlign: "center" }}>
             <button
-              onClick={() => router.push("/modules")}
+              onClick={() => {
+                clearIntendedPath();
+                router.push(destInfo.demoHref);
+              }}
               style={{ background: "none", border: 0, color: "var(--mute)", cursor: "pointer", fontSize: 13, fontWeight: 600 }}
             >
-              Continue in Demo Mode instead →
+              {destInfo.module ? `Continue in ${destInfo.module === "career" ? "Career" : "Academic"} Demo Mode instead →` : "Continue in Demo Mode instead →"}
             </button>
           </div>
 

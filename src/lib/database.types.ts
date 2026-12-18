@@ -210,6 +210,13 @@ export interface StudentAcademicProfile {
   curriculum_version_id: string | null;
   admission_year:        number;
   current_semester:      number;
+  university_name:       string | null;
+  college_name:          string | null;
+  programme_name:        string | null;
+  department_name:       string | null;
+  regulation_name:       string | null;
+  total_credits:         number | null;
+  target_cgpa:           number | null;
   is_active:             boolean;
   created_at:            string;
   updated_at:            string;
@@ -303,4 +310,64 @@ export interface ActivityLogEntry {
   entity_id:   string | null;
   metadata:    Record<string, unknown>;
   created_at:  string;
+}
+
+// ─── Career Intelligence tables ───────────────────────────────────────────────
+
+export interface ResumeRow {
+  id:              string;
+  profile_id:      string;
+  file_name:       string;
+  mime_type:       string | null;
+  file_size_bytes: number | null;
+  storage_path:    string;
+  extracted_text:  string | null;
+  page_count:      number | null;
+  target_role:     string | null;
+  created_at:      string;
+  updated_at:      string;
+}
+
+export interface ResumeAnalysisRow {
+  id:          string;
+  resume_id:   string | null;
+  profile_id:  string;
+  resume_name: string;
+  score:       number;
+  grade:       string;
+  provider:    string;
+  model:       string | null;
+  target_role: string | null;
+  analysis:    Record<string, unknown>;
+  created_at:  string;
+}
+
+export interface CareerHistoryRow {
+  id:           string;
+  profile_id:   string;
+  resume_id:    string | null;
+  analysis_id:  string | null;
+  resume_name:  string;
+  score:        number;
+  skills_found: number;
+  top_skill:    string;
+  provider:     string;
+  created_at:   string;
+}
+
+export interface SkillsAssessmentRow {
+  id:                   string;
+  profile_id:           string;
+  analysis_id:          string | null;
+  target_role:          string | null;
+  technical_skills:     unknown[];
+  soft_skills:          unknown[];
+  tool_skills:          unknown[];
+  skill_gaps:           unknown[];
+  recommended_skills:   unknown[];
+  self_assessed_skills: unknown[];
+  readiness_score:      number | null;
+  notes:                string | null;
+  created_at:           string;
+  updated_at:           string;
 }

@@ -31,9 +31,11 @@ import {
   getAcademicProfile,
   listSemesterResults,
   listCourseResultsForProfile,
+  listCurrentMarksForProfile,
 } from "@/lib/data";
 import type {
   CourseResult,
+  CurrentMark,
   SemesterResult,
   StudentAcademicProfile,
 } from "@/lib/database.types";
@@ -56,6 +58,9 @@ export interface AcademicData {
   studentName: string | null;
   programme: string | null;
   university: string | null;
+  college: string | null;
+  department: string | null;
+  regulation: string | null;
   admissionYear: number | null;
   currentSemester: number | null;
   totalProgrammeCredits: number | null;
@@ -93,6 +98,9 @@ export function emptyAcademicData(
     studentName,
     programme: null,
     university: null,
+    college: null,
+    department: null,
+    regulation: null,
     admissionYear: null,
     currentSemester: null,
     totalProgrammeCredits: null,
@@ -121,6 +129,9 @@ export function buildDemoAcademicData(): AcademicData {
     studentName: "Anjali",
     programme: "B.Tech Computer Science & Engineering",
     university: "APJ Abdul Kalam Technological University (KTU)",
+    college: "College of Engineering Trivandrum",
+    department: "Computer Science & Engineering",
+    regulation: "2019 Scheme",
     admissionYear: 2019,
     currentSemester: 6,
     totalProgrammeCredits: 180,
@@ -144,6 +155,7 @@ interface DeriveInput {
   academic: StudentAcademicProfile | null;
   results: SemesterResult[];
   courses: CourseResult[];
+  marks: CurrentMark[];
 }
 
 /**
@@ -155,6 +167,7 @@ function deriveRealAcademicData({
   academic,
   results,
   courses,
+  marks,
 }: DeriveInput): AcademicData {
   const coursesBySemester = new Map<string, CourseResult[]>();
   for (const c of courses) {
@@ -195,23 +208,53 @@ function deriveRealAcademicData({
       type: "theory" as const,
     }));
 
-  // ── Current-semester subjects (projected/draft results) ───────────────────
+  // ── Current-semester subjects (projected/draft results + current_marks) ──
+  const marksByCourse = new Map<string, CurrentMark[]>();
+  for (const m of marks) {
+    const arr = marksByCourse.get(m.course_result_id) ?? [];
+    arr.push(m);
+    marksByCourse.set(m.course_result_id, arr);
+  }
+
   const currentSemester = academic?.current_semester ?? null;
   const currentSubjects: CurrentSubject[] = [];
   for (const r of results) {
     if (r.result_type === "verified") continue;
     if (currentSemester != null && r.semester_number !== currentSemester) continue;
     for (const c of coursesBySemester.get(r.id) ?? []) {
+      const cMarks = marksByCourse.get(c.id) ?? [];
+      const findMark = (code: string, entryType?: "actual" | "expected") =>
+        cMarks.find(
+          (m) =>
+            m.component_code === code &&
+            (!entryType || m.entry_type === entryType)
+        );
+      const internal = findMark("INTERNAL", "actual");
+      const assignment = findMark("ASSIGNMENT", "actual");
+      const series1 = findMark("SERIES_1", "actual");
+      const series2 = findMark("SERIES_2", "actual");
+      const attendance = findMark("ATTENDANCE", "actual");
+      const external = findMark("EXTERNAL", "expected");
+
       currentSubjects.push({
+        id: c.id,
         code: c.course_code ?? "—",
         name: c.course_title ?? c.course_code ?? "Course",
         credits: c.credits ?? 0,
         type: "theory",
-        internalMark: null,
-        assignmentMark: null,
-        series1: null,
-        series2: null,
-        expectedExternal: null,
+        internalMark: internal?.marks_obtained ?? null,
+        internalMax: internal?.maximum_marks ?? 50,
+        assignmentMark: assignment?.marks_obtained ?? null,
+        assignmentMax: assignment?.maximum_marks ?? 10,
+        series1: series1?.marks_obtained ?? null,
+        series1Max: series1?.maximum_marks ?? 30,
+        series2: series2?.marks_obtained ?? null,
+        series2Max: series2?.maximum_marks ?? 30,
+        attendanceMark: attendance?.marks_obtained ?? null,
+        attendanceMax: attendance?.maximum_marks ?? 10,
+        expectedExternal: external?.marks_obtained ?? null,
+        externalMax: external?.maximum_marks ?? 100,
+        externalPassMin: 40,
       });
     }
   }
@@ -221,28 +264,38 @@ function deriveRealAcademicData({
   const donePoints = sum(semesters.map((s) => s.sgpa * s.credits));
   const currentCgpa = doneCredits > 0 ? donePoints / doneCredits : null;
   const latest = semesters[semesters.length - 1] ?? null;
+  const totalProgrammeCredits = academic?.total_credits ?? null;
+  const projCredits = sum(currentSubjects.map((s) => s.credits));
+  const remCredits =
+    totalProgrammeCredits != null
+      ? Math.max(totalProgrammeCredits - doneCredits - projCredits, 0)
+      : 0;
   const isEmpty =
     semesters.length === 0 &&
     subjectRecords.length === 0 &&
-    currentSubjects.length === 0;
+    currentSubjects.length === 0 &&
+    !academic;
 
   return {
     loading: false,
     error: null,
     isEmpty,
     studentName,
-    programme: null,
-    university: null,
+    programme: academic?.programme_name ?? null,
+    university: academic?.university_name ?? null,
+    college: academic?.college_name ?? null,
+    department: academic?.department_name ?? null,
+    regulation: academic?.regulation_name ?? null,
     admissionYear: academic?.admission_year ?? null,
     currentSemester,
-    totalProgrammeCredits: null,
+    totalProgrammeCredits,
     semesters,
     subjectRecords,
     currentSubjects,
-    targetCgpa: null,
+    targetCgpa: academic?.target_cgpa ?? null,
     projSgpa: null,
-    projCredits: 0,
-    remCredits: 0,
+    projCredits,
+    remCredits,
     doneCredits,
     donePoints,
     currentCgpa,
@@ -259,11 +312,12 @@ function deriveRealAcademicData({
 export async function fetchRealAcademicData(
   fallbackName: string | null
 ): Promise<AcademicData> {
-  const [profileRes, academicRes, resultsRes, coursesRes] = await Promise.all([
+  const [profileRes, academicRes, resultsRes, coursesRes, marksRes] = await Promise.all([
     getProfile(),
     getAcademicProfile(),
     listSemesterResults(),
     listCourseResultsForProfile(),
+    listCurrentMarksForProfile(),
   ]);
 
   // A failed results/courses read is a real error; surface it (don't fake data).
@@ -285,5 +339,6 @@ export async function fetchRealAcademicData(
     academic,
     results: resultsRes.data ?? [],
     courses: coursesRes.data ?? [],
+    marks: marksRes.error ? [] : marksRes.data ?? [],
   });
 }

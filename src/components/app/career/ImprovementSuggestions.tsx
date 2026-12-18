@@ -2,6 +2,7 @@
 
 import Card from "@/components/ui/Card";
 import SectionHeader from "@/components/ui/SectionHeader";
+import EmptyState from "@/components/ui/EmptyState";
 import { useCareer } from "@/lib/context/CareerContext";
 import type { Suggestion } from "@/lib/careerAnalysis";
 
@@ -15,6 +16,18 @@ const ORDER: Suggestion["severity"][] = ["high", "medium", "low"];
 
 export default function ImprovementSuggestions() {
   const { analysis } = useCareer();
+
+  if (!analysis) {
+    return (
+      <Card>
+        <EmptyState
+          title="No improvement suggestions yet"
+          message="Analyse your resume in the Resume Analyser tab to receive personalized, actionable suggestions."
+        />
+      </Card>
+    );
+  }
+
   const grouped = ORDER.map((sev) => ({ sev, items: analysis.suggestions.filter((s) => s.severity === sev) }));
   const total = analysis.suggestions.length;
 
