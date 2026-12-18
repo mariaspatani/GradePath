@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Card from "@/components/ui/Card";
 import SectionHeader from "@/components/ui/SectionHeader";
 import DemoBadge from "@/components/ui/DemoBadge";
@@ -15,12 +15,60 @@ import {
 import {
   deleteCurrentSubjectAction,
   extractInternalMarksheetAction,
+  saveCurrentPredictionAction,
   saveCurrentSemesterBatchAction,
   saveCurrentSubjectAction,
   type ExtractedInternalSubject,
   type InternalMarksheetExtraction,
+  type SavedPredictionSubject,
 } from "@/lib/actions/academicActions";
+import { listScenarios } from "@/lib/data";
+import type { Scenario as DbScenario } from "@/lib/database.types";
 import type { AssessmentCategory, CurrentSubject } from "@/lib/types";
+
+interface SavedPredictionItem {
+  id: string;
+  name: string;
+  semesterNumber: number;
+  predictedSgpa: number;
+  projectedCgpa: number | null;
+  totalCredits: number;
+  savedAt: string;
+  subjects: SavedPredictionSubject[];
+}
+
+const DEMO_PRED_KEY = "gradepath_demo_predictions_v1";
+const IM_MAX_BYTES = 10 * 1024 * 1024;
+const IM_ALLOWED_MIME = new Set([
+  "application/pdf",
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+]);
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function toSavedPredictionItem(sc: DbScenario): SavedPredictionItem | null {
+  if (sc.engine_version !== "current-sem-prediction-v1") return null;
+  const out = sc.output_snapshot as Record<string, unknown> | null;
+  if (!out || typeof out.predictedSgpa !== "number") return null;
+  return {
+    id: sc.id,
+    name: sc.name,
+    semesterNumber: Number(out.semesterNumber ?? 1),
+    predictedSgpa: Number(out.predictedSgpa),
+    projectedCgpa: typeof out.projectedCgpa === "number" ? out.projectedCgpa : null,
+    totalCredits: Number(out.totalCredits ?? 0),
+    savedAt: String(out.savedAt ?? sc.updated_at ?? sc.created_at),
+    subjects: Array.isArray(out.subjects)
+      ? (out.subjects as SavedPredictionSubject[])
+      : [],
+  };
+}
 
 interface SchemeConfig {
   seriesCount: 1 | 2;
@@ -281,10 +329,19 @@ export default function CurrentSemester({
 
   // Internal marksheet upload & extraction state
   const [imFile, setImFile] = useState<File | null>(null);
+  const [imPreviewUrl, setImPreviewUrl] = useState<string | null>(null);
+  const [imDragging, setImDragging] = useState(false);
   const [imExtracting, setImExtracting] = useState(false);
   const [imSaving, setImSaving] = useState(false);
   const [imExtraction, setImExtraction] = useState<InternalMarksheetExtraction | null>(null);
   const [imMsg, setImMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const imInputRef = useRef<HTMLInputElement>(null);
+
+  // Saved predictions state
+  const [savedPredictions, setSavedPredictions] = useState<SavedPredictionItem[]>([]);
+  const [activePredId, setActivePredId] = useState<string | null>(null);
+  const [savingPred, setSavingPred] = useState(false);
+  const [predMsg, setPredMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Add new subject form
   const [newCode, setNewCode] = useState("");
@@ -314,6 +371,195 @@ export default function CurrentSemester({
     const totalCr = d.doneCredits + semPred.totalCredits;
     return totalCr > 0 ? totalPts / totalCr : null;
   }, [semPred, d.donePoints, d.doneCredits]);
+
+  // Load saved prediction history (Real Mode -> Supabase, Demo Mode -> localStorage)
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      if (!isReal) {
+        try {
+          const raw = window.localStorage.getItem(DEMO_PRED_KEY);
+          if (raw && active) {
+            const parsed = JSON.parse(raw) as SavedPredictionItem[];
+            if (Array.isArray(parsed)) setSavedPredictions(parsed);
+          }
+        } catch {
+          // ignore storage errors
+        }
+        return;
+      }
+      const res = await listScenarios();
+      if (!active || res.error || !res.data) return;
+      const items = res.data
+        .map(toSavedPredictionItem)
+        .filter((x): x is SavedPredictionItem => x !== null);
+      setSavedPredictions(items);
+      if (items.length > 0 && !activePredId) {
+        setActivePredId(items[0].id);
+      }
+    };
+    Promise.resolve().then(load);
+    return () => {
+      active = false;
+    };
+  }, [isReal, activePredId]);
+
+  useEffect(() => {
+    return () => {
+      if (imPreviewUrl) URL.revokeObjectURL(imPreviewUrl);
+    };
+  }, [imPreviewUrl]);
+
+  function pickImFile(candidate: File | null | undefined) {
+    if (!candidate) return;
+    setImMsg(null);
+    if (candidate.size === 0) {
+      setImMsg({ ok: false, text: "Selected file is empty." });
+      return;
+    }
+    if (candidate.size > IM_MAX_BYTES) {
+      setImMsg({
+        ok: false,
+        text: `“${candidate.name}” is ${formatBytes(candidate.size)} — maximum allowed size is 10 MB.`,
+      });
+      return;
+    }
+    const low = candidate.name.toLowerCase();
+    const extOk = /\.(pdf|png|jpg|jpeg|webp)$/.test(low);
+    if (!extOk && candidate.type && !IM_ALLOWED_MIME.has(candidate.type)) {
+      setImMsg({
+        ok: false,
+        text: "Unsupported file format. Please upload a PDF, PNG, JPG, or JPEG file.",
+      });
+      return;
+    }
+    if (imPreviewUrl) URL.revokeObjectURL(imPreviewUrl);
+    setImFile(candidate);
+    if (candidate.type.startsWith("image/") || candidate.type === "application/pdf") {
+      setImPreviewUrl(URL.createObjectURL(candidate));
+    } else {
+      setImPreviewUrl(null);
+    }
+  }
+
+  function removeImFile() {
+    if (imPreviewUrl) URL.revokeObjectURL(imPreviewUrl);
+    setImFile(null);
+    setImPreviewUrl(null);
+    setImMsg(null);
+    if (imInputRef.current) imInputRef.current.value = "";
+  }
+
+  async function handleSavePrediction(asNew = false) {
+    setPredMsg(null);
+    if (subjects.length === 0) {
+      setPredMsg({ ok: false, text: "Add current-semester subjects before saving a prediction." });
+      return;
+    }
+
+    const incomplete = semPred.evaluations.filter((e) => e.status !== "predicted");
+    if (incomplete.length > 0 || semPred.sgpa == null) {
+      const missingDesc = incomplete
+        .slice(0, 4)
+        .map((e) => `${e.code} (${e.statusLabel})`)
+        .join(", ");
+      setPredMsg({
+        ok: false,
+        text: `Cannot save complete prediction — missing marks for ${incomplete.length} subject${incomplete.length === 1 ? "" : "s"}: ${missingDesc}${incomplete.length > 4 ? "…" : ""}.`,
+      });
+      return;
+    }
+
+    const semNum = d.currentSemester ?? 1;
+    const savedSubjects: SavedPredictionSubject[] = semPred.predictions.map((p) => ({
+      code: p.code,
+      name: p.name,
+      credits: p.credits,
+      internalObtained: p.internalObtained,
+      internalMax: p.internalMax,
+      expectedExternal: p.expectedExternal,
+      externalMax: p.externalMax,
+      totalObtained: p.totalObtained,
+      totalMax: p.totalMax,
+      predictedGrade: p.predictedGrade,
+      predictedGradePoint: p.predictedGradePoint,
+    }));
+
+    if (!isReal) {
+      const now = new Date().toISOString();
+      const targetId = !asNew && activePredId ? activePredId : `demo-pred-${Date.now()}`;
+      const newItem: SavedPredictionItem = {
+        id: targetId,
+        name: `Semester ${semNum} Prediction (Demo)`,
+        semesterNumber: semNum,
+        predictedSgpa: semPred.sgpa,
+        projectedCgpa,
+        totalCredits: semPred.totalCredits,
+        savedAt: now,
+        subjects: savedSubjects,
+      };
+      const updated = [newItem, ...savedPredictions.filter((p) => p.id !== targetId)];
+      setSavedPredictions(updated);
+      setActivePredId(targetId);
+      try {
+        window.localStorage.setItem(DEMO_PRED_KEY, JSON.stringify(updated));
+      } catch {
+        // ignore storage errors
+      }
+      setPredMsg({ ok: true, text: "Demo prediction saved locally (estimate only)." });
+      return;
+    }
+
+    setSavingPred(true);
+    const res = await saveCurrentPredictionAction({
+      semesterNumber: semNum,
+      predictedSgpa: semPred.sgpa,
+      projectedCgpa,
+      totalCredits: semPred.totalCredits,
+      subjects: savedSubjects,
+      rawSubjects: subjects,
+      scenarioId: asNew ? null : activePredId,
+    });
+    setSavingPred(false);
+
+    if (!res.success) {
+      setPredMsg({ ok: false, text: res.error });
+      return;
+    }
+
+    setActivePredId(res.scenarioId);
+    const newItem: SavedPredictionItem = {
+      id: res.scenarioId,
+      name: `Semester ${semNum} Prediction`,
+      semesterNumber: semNum,
+      predictedSgpa: semPred.sgpa,
+      projectedCgpa,
+      totalCredits: semPred.totalCredits,
+      savedAt: res.savedAt,
+      subjects: savedSubjects,
+    };
+    setSavedPredictions((prev) => [newItem, ...prev.filter((p) => p.id !== res.scenarioId)]);
+    setPredMsg({
+      ok: true,
+      text: asNew
+        ? "New prediction snapshot saved to your account."
+        : "Prediction updated and saved to your account.",
+    });
+    d.reload();
+  }
+
+  function handleRestorePrediction(item: SavedPredictionItem) {
+    const nextOverrides: Record<string, number | null> = {};
+    for (const s of item.subjects) {
+      nextOverrides[s.code] = s.expectedExternal;
+    }
+    setPreviewOverrides(nextOverrides);
+    setActivePredId(item.id);
+    setPredMsg({
+      ok: true,
+      text: `Restored expected external marks from ${new Date(item.savedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}.`,
+    });
+  }
 
   async function handleAddSubject(e: React.FormEvent) {
     e.preventDefault();
@@ -732,35 +978,252 @@ export default function CurrentSemester({
             ))}
           </div>
         )}
+
+        {/* Prominent Save Prediction bar */}
+        {subjects.length > 0 && (
+          <div style={{
+            marginTop: 18, paddingTop: 16, borderTop: "1px solid var(--lav)",
+            display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12,
+          }}>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: 13.5, color: "var(--ink)" }}>
+                Save Current Semester Prediction (Estimate Only)
+              </div>
+              <div style={{ fontSize: 12, color: "var(--mute)" }}>
+                {savedPredictions[0]
+                  ? `Last saved: ${new Date(savedPredictions[0].savedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}`
+                  : "No saved prediction yet for this semester."}
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {activePredId && (
+                <button
+                  type="button"
+                  className="btn-soft"
+                  style={{ padding: "10px 16px", fontSize: 13 }}
+                  disabled={savingPred}
+                  onClick={() => handleSavePrediction(true)}
+                >
+                  Save as New Snapshot
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn"
+                style={{ padding: "10px 22px", fontSize: 13.5 }}
+                disabled={savingPred}
+                onClick={() => handleSavePrediction(false)}
+              >
+                {savingPred
+                  ? "Saving…"
+                  : activePredId
+                  ? "Update & Save Prediction"
+                  : "Save Prediction"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {predMsg && (
+          <div style={{
+            marginTop: 12, padding: "10px 14px", borderRadius: 12, fontSize: 12.5, fontWeight: 600,
+            background: predMsg.ok ? "#dcefe5" : "#fde8e8",
+            color: predMsg.ok ? "#3d7a5b" : "#c0392b",
+          }}>
+            {predMsg.text}
+          </div>
+        )}
       </Card>
+
+      {/* Prediction History */}
+      {savedPredictions.length > 0 && (
+        <Card>
+          <SectionHeader
+            title="Saved Prediction History"
+            sub="Estimates only — official verified semester results are never modified"
+          />
+          <div style={{ display: "grid", gap: 10 }}>
+            {savedPredictions.map((item) => (
+              <div key={item.id} style={{
+                display: "flex", justifyContent: "space-between", alignItems: "center",
+                gap: 12, padding: "12px 16px", borderRadius: 14, background: "var(--pearl)",
+                boxShadow: "var(--inset)", flexWrap: "wrap",
+              }}>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 13.5, color: "var(--ink)" }}>
+                    {item.name}
+                    <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 99, background: "var(--lav)", color: "var(--violet)" }}>
+                      Estimate
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 12, color: "var(--mute)", marginTop: 2 }}>
+                    Saved {new Date(item.savedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+                    {" · "}SGPA: <b>{item.predictedSgpa.toFixed(2)}</b>
+                    {item.projectedCgpa != null && (
+                      <> · Projected CGPA: <b>{item.projectedCgpa.toFixed(2)}</b></>
+                    )}
+                    {" · "}{item.subjects.length} subjects
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn-soft"
+                  style={{ padding: "7px 14px", fontSize: 12 }}
+                  onClick={() => handleRestorePrediction(item)}
+                >
+                  Restore Marks
+                </button>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {/* Internal Marksheet Upload & Extraction (Real Mode) */}
       {isReal && d.currentSemester != null && (
         <Card topBorderColor="var(--acad-1)">
           <SectionHeader
             title={`Upload Internal Marksheet (Semester ${d.currentSemester})`}
-            sub="Upload a PDF or image of your internal/sessional marksheet to extract and map marks to your Semester subjects"
+            sub="Upload your internal or sessional marksheet — extracted marks are reviewed before saving"
           />
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-            <input
-              type="file"
-              accept=".pdf,.png,.jpg,.jpeg,.webp"
-              onChange={(e) => {
-                setImFile(e.target.files?.[0] ?? null);
-                setImMsg(null);
+
+          <input
+            ref={imInputRef}
+            type="file"
+            accept=".pdf,.png,.jpg,.jpeg,.webp"
+            style={{ display: "none" }}
+            onChange={(e) => pickImFile(e.target.files?.[0])}
+          />
+
+          {!imFile ? (
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setImDragging(true);
               }}
-              style={{ fontSize: 13 }}
-            />
-            <button
-              type="button"
-              className="btn"
-              style={{ padding: "9px 18px", fontSize: 13, opacity: !imFile || imExtracting ? 0.6 : 1 }}
-              disabled={!imFile || imExtracting}
-              onClick={handleExtractInternalMarksheet}
+              onDragLeave={() => setImDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setImDragging(false);
+                pickImFile(e.dataTransfer.files?.[0]);
+              }}
+              onClick={() => !imExtracting && imInputRef.current?.click()}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") imInputRef.current?.click();
+              }}
+              style={{
+                border: `2px dashed ${imDragging ? "var(--acad-1)" : "rgba(79,70,229,.3)"}`,
+                borderRadius: 20,
+                padding: "28px 18px",
+                textAlign: "center",
+                cursor: "pointer",
+                background: imDragging
+                  ? "rgba(237,233,254,.65)"
+                  : "linear-gradient(180deg, rgba(237,233,254,.35), rgba(237,233,254,.12))",
+                transition: "all .18s ease",
+              }}
             >
-              {imExtracting ? "Extracting…" : "Extract & Map Marks"}
-            </button>
-          </div>
+              <div style={{
+                width: 52, height: 52, borderRadius: 16, margin: "0 auto 12px",
+                display: "grid", placeItems: "center", color: "var(--acad-1)",
+                background: "#fff", boxShadow: "0 8px 20px -6px rgba(79,70,229,.3)",
+              }}>
+                <svg viewBox="0 0 24 24" width={26} height={26} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5" />
+                  <path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16" />
+                </svg>
+              </div>
+              <div style={{ fontWeight: 700, fontSize: 15, color: "var(--ink)" }}>
+                Drag &amp; drop your internal marksheet here
+              </div>
+              <div style={{ fontSize: 12.5, color: "var(--mute)", marginTop: 4 }}>
+                Supported formats: <b>PDF, PNG, JPG, JPEG</b> · Max size: <b>10 MB</b>
+              </div>
+              <div style={{ marginTop: 14 }}>
+                <button
+                  type="button"
+                  className="btn-soft"
+                  style={{ padding: "8px 18px", fontSize: 13 }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    imInputRef.current?.click();
+                  }}
+                >
+                  Browse Files
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div style={{ display: "grid", gap: 12 }}>
+              <div style={{
+                display: "flex", alignItems: "center", gap: 12, padding: "12px 14px",
+                borderRadius: 16, background: "#fff", border: "1px solid var(--lav)", boxShadow: "var(--inset)",
+                flexWrap: "wrap",
+              }}>
+                <div style={{
+                  width: 42, height: 42, borderRadius: 12, flexShrink: 0,
+                  display: "grid", placeItems: "center", fontSize: 11, fontWeight: 800,
+                  color: "#fff", background: "linear-gradient(135deg,var(--acad-1),var(--acad-2))",
+                }}>
+                  {imFile.name.split(".").pop()?.toUpperCase() || "FILE"}
+                </div>
+                <div style={{ flex: 1, minWidth: 160 }}>
+                  <div style={{ fontWeight: 700, fontSize: 13.5, color: "var(--ink)" }}>{imFile.name}</div>
+                  <div style={{ fontSize: 12, color: "var(--mute)" }}>
+                    {formatBytes(imFile.size)} · Ready to extract
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn-soft"
+                  style={{ padding: "6px 12px", fontSize: 12 }}
+                  disabled={imExtracting}
+                  onClick={() => imInputRef.current?.click()}
+                >
+                  Replace
+                </button>
+                <button
+                  type="button"
+                  className="btn-soft"
+                  style={{ padding: "6px 12px", fontSize: 12, color: "#c0392b" }}
+                  disabled={imExtracting}
+                  onClick={removeImFile}
+                >
+                  Remove
+                </button>
+              </div>
+
+              {imPreviewUrl && imFile.type.startsWith("image/") && (
+                <div style={{ borderRadius: 14, overflow: "hidden", border: "1px solid var(--lav)", maxHeight: 220, background: "var(--pearl)", textAlign: "center" }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={imPreviewUrl} alt="Marksheet preview" style={{ maxHeight: 220, maxWidth: "100%", objectFit: "contain" }} />
+                </div>
+              )}
+
+              <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ padding: "10px 22px", fontSize: 13.5, opacity: imExtracting ? 0.7 : 1 }}
+                  disabled={imExtracting}
+                  onClick={handleExtractInternalMarksheet}
+                >
+                  {imExtracting ? "Uploading & Extracting Marks…" : "Upload & Extract Marks"}
+                </button>
+              </div>
+
+              {imExtracting && (
+                <div style={{ height: 7, borderRadius: 99, background: "var(--lav)", overflow: "hidden" }}>
+                  <div style={{
+                    height: "100%", width: "65%", borderRadius: 99,
+                    background: "linear-gradient(90deg,var(--acad-1),var(--acad-2))",
+                  }} />
+                </div>
+              )}
+            </div>
+          )}
 
           {imMsg && (
             <div style={{

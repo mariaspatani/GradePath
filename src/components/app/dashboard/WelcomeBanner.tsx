@@ -1,11 +1,26 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import RingChart from "@/components/ui/RingChart";
 import { useAcademicData } from "@/lib/context/AcademicDataContext";
 import { fmt } from "@/lib/demoData";
 
+const subscribeNoop = () => () => {};
+const useLocalGreeting = (): string =>
+  useSyncExternalStore(
+    subscribeNoop,
+    () => {
+      const hour = new Date().getHours();
+      if (hour < 12) return "Good morning";
+      if (hour < 17) return "Good afternoon";
+      return "Good evening";
+    },
+    () => "Welcome"
+  );
+
 export default function WelcomeBanner() {
   const d = useAcademicData();
+  const greeting = useLocalGreeting();
 
   const { currentCgpa, targetCgpa } = d;
   const showRing = currentCgpa != null && targetCgpa != null;
@@ -67,7 +82,7 @@ export default function WelcomeBanner() {
             color: "var(--ink)",
           }}
         >
-          Good evening, {d.studentName ?? "Student"}
+          {greeting}, {d.studentName ?? "Student"}!
         </h2>
         <p style={{ margin: "6px 0 0", color: "#5a4f78", maxWidth: "46ch" }}>
           {summary}

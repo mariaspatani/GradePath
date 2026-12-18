@@ -567,3 +567,143 @@ export async function saveCurrentSemesterBatchAction(input: {
   }
   return { success: true };
 }
+
+export interface SavedPredictionSubject {
+  code: string;
+  name: string;
+  credits: number;
+  internalObtained: number;
+  internalMax: number;
+  expectedExternal: number;
+  externalMax: number;
+  totalObtained: number;
+  totalMax: number;
+  predictedGrade: string;
+  predictedGradePoint: number;
+}
+
+export interface SavePredictionInput {
+  semesterNumber: number;
+  predictedSgpa: number;
+  projectedCgpa: number | null;
+  totalCredits: number;
+  subjects: SavedPredictionSubject[];
+  rawSubjects: CurrentSubject[];
+  scenarioId?: string | null;
+  label?: string;
+}
+
+export async function saveCurrentPredictionAction(
+  input: SavePredictionInput
+): Promise<
+  | { success: true; scenarioId: string; savedAt: string }
+  | { success: false; error: string }
+> {
+  let profileId: string;
+  try {
+    profileId = await getAuthenticatedProfileId();
+  } catch {
+    return { success: false, error: "Authentication required." };
+  }
+
+  if (!input.subjects.length) {
+    return { success: false, error: "No subjects available to save." };
+  }
+  if (!Number.isFinite(input.predictedSgpa)) {
+    return { success: false, error: "Predicted SGPA is incomplete." };
+  }
+
+  // 1. Persist expected external & internal marks to current_marks (never touching verified results)
+  for (const raw of input.rawSubjects) {
+    const res = await saveCurrentSubjectAction({
+      semesterNumber: input.semesterNumber,
+      subject: raw,
+    });
+    if (!res.success) {
+      return { success: false, error: res.error };
+    }
+  }
+
+  const admin = createAdminClient();
+  const savedAt = new Date().toISOString();
+  const scenarioName =
+    input.label?.trim() ||
+    `Semester ${input.semesterNumber} Prediction`;
+
+  const inputSnapshot = {
+    semesterNumber: input.semesterNumber,
+    subjects: input.subjects.map((s) => ({
+      code: s.code,
+      name: s.name,
+      credits: s.credits,
+      internalObtained: s.internalObtained,
+      internalMax: s.internalMax,
+      expectedExternal: s.expectedExternal,
+      externalMax: s.externalMax,
+    })),
+  };
+
+  const outputSnapshot = {
+    estimateOnly: true,
+    semesterNumber: input.semesterNumber,
+    predictedSgpa: input.predictedSgpa,
+    projectedCgpa: input.projectedCgpa,
+    totalCredits: input.totalCredits,
+    savedAt,
+    subjects: input.subjects,
+  };
+
+  if (input.scenarioId) {
+    const { data, error } = await admin
+      .from("scenarios")
+      .update({
+        name: scenarioName,
+        input_snapshot: inputSnapshot,
+        output_snapshot: outputSnapshot,
+        engine_version: "current-sem-prediction-v1",
+      })
+      .eq("id", input.scenarioId)
+      .eq("profile_id", profileId)
+      .select("id, updated_at")
+      .single();
+
+    if (error || !data) {
+      return {
+        success: false,
+        error: error?.message ?? "Failed to update saved prediction.",
+      };
+    }
+    return {
+      success: true,
+      scenarioId: data.id as string,
+      savedAt: (data.updated_at as string) || savedAt,
+    };
+  }
+
+  const { data, error } = await admin
+    .from("scenarios")
+    .insert({
+      profile_id: profileId,
+      name: scenarioName,
+      color: "#7B83E8",
+      input_snapshot: inputSnapshot,
+      output_snapshot: outputSnapshot,
+      engine_version: "current-sem-prediction-v1",
+      is_active: true,
+    })
+    .select("id, created_at")
+    .single();
+
+  if (error || !data) {
+    return {
+      success: false,
+      error: error?.message ?? "Failed to save prediction.",
+    };
+  }
+
+  return {
+    success: true,
+    scenarioId: data.id as string,
+    savedAt: (data.created_at as string) || savedAt,
+  };
+}
